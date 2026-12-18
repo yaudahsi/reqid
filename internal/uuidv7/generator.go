@@ -1,9 +1,10 @@
 package uuidv7
 
 import (
-	"errors"
 	"time"
 	"uuid"
+
+	"github.com/yaudahsi/reqid/internal/reqiderr"
 )
 
 type GeneratorUUIDV7 struct {
@@ -21,10 +22,13 @@ func (GeneratorUUIDV7) GenerateID() (string, error) {
 func (GeneratorUUIDV7) ValidateID(id string) error {
 	idParse, err := uuid.Parse(id)
 	if err != nil {
-		return err
+		return reqiderr.Wrap(reqiderr.ErrInvalidUUID, err)
 	}
-	if _, ok := V7Time(idParse); !ok {
-		return errors.New("invalid id")
+	if version(idParse) != 7 {
+		return reqiderr.ErrInvalidUUIDVersion
+	}
+	if !isValidVariantOfV7(idParse) {
+		return reqiderr.ErrInvalidUUIDVariant
 	}
 	return nil
 }

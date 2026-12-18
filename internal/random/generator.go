@@ -4,9 +4,10 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/yaudahsi/reqid/internal/reqiderr"
 )
 
 type Encoding uint
@@ -72,11 +73,11 @@ func (g *generatorRandom) GenerateID() (string, error) {
 		var raw [32]byte
 		buff = raw[:]
 	default:
-		return "", errors.New("size unsupported")
+		return "", reqiderr.WithMessage(reqiderr.ErrUnsupportedSize, fmt.Sprintf("bytes size %v unsupported", g.size))
 	}
 
 	if _, err := rand.Read(buff); err != nil {
-		return "", err
+		return "", reqiderr.Wrap(reqiderr.ErrRandomReadFailed, err)
 	}
 
 	switch g.encode {
@@ -85,13 +86,13 @@ func (g *generatorRandom) GenerateID() (string, error) {
 	case UrlEnc:
 		return base64.RawURLEncoding.EncodeToString(buff), nil
 	default:
-		return "", errors.New("encoding unsupported")
+		return "", reqiderr.WithMessage(reqiderr.ErrUnsupportedEncoding, fmt.Sprintf("encoding %v unsupported", g.encode))
 	}
 }
 
 func (g *generatorRandom) ValidateID(id string) error {
 	if g == nil || g.size <= 0 {
-		return errors.New("invalid generator configuration")
+		return reqiderr.ErrInvalidConfig
 	}
 	if err := g.validateConf(); err != nil {
 		return err
@@ -99,37 +100,43 @@ func (g *generatorRandom) ValidateID(id string) error {
 	switch g.encode {
 	case HexEnc:
 		if len(id) != g.size*2 {
-			return errors.New("invalid id")
+			return reqiderr.ErrInvalidID
 		}
 		decoded, err := hex.DecodeString(id)
-		if err != nil || len(decoded) != g.size {
-			return errors.New("invalid id")
+		if err != nil {
+			return reqiderr.Wrap(reqiderr.ErrInvalidID, err)
+		}
+		if len(decoded) != g.size {
+			return reqiderr.ErrInvalidID
 		}
 	case UrlEnc:
 		if len(id) != base64.RawURLEncoding.EncodedLen(g.size) {
-			return errors.New("invalid id")
+			return reqiderr.ErrInvalidID
 		}
 		decoded, err := base64.RawURLEncoding.DecodeString(id)
-		if err != nil || len(decoded) != g.size {
-			return errors.New("invalid id")
+		if err != nil {
+			return reqiderr.Wrap(reqiderr.ErrInvalidID, err)
+		}
+		if len(decoded) != g.size {
+			return reqiderr.ErrInvalidID
 		}
 	default:
-		return errors.New("invalid generator configuration")
+		return reqiderr.WithMessage(reqiderr.ErrUnsupportedEncoding, fmt.Sprintf("encoding %v unsupported", g.encode))
 	}
 	return nil
 }
 
 func (g *generatorRandom) validateConf() error {
 	if g == nil {
-		return errors.New("invalid generator configuration")
+		return reqiderr.ErrInvalidConfig
 	}
 	sizeSupported := []Size{Bytes16, Bytes24, Bytes32}
 	if !slices.Contains(sizeSupported, Size(g.size)) {
-		return fmt.Errorf("error: bytes size %v unsupported", g.size)
+		return reqiderr.WithMessage(reqiderr.ErrUnsupportedSize, fmt.Sprintf("bytes size %v unsupported", g.size))
 	}
 	encSupported := []Encoding{UrlEnc, HexEnc}
 	if !slices.Contains(encSupported, g.encode) {
-		return fmt.Errorf("error: encoding %v unsupported", g.encode)
+		return reqiderr.WithMessage(reqiderr.ErrUnsupportedEncoding, fmt.Sprintf("encoding %v unsupported", g.encode))
 	}
 	return nil
 }
