@@ -11,7 +11,10 @@ import (
 )
 
 func TestNewGeneratorDefaults(t *testing.T) {
-	gen := NewGenerator()
+	gen, err := NewGenerator()
+	if err != nil {
+		t.Fatalf("NewGenerator: %v", err)
+	}
 	if gen.size != int(Bytes16) {
 		t.Fatalf("size = %d, want %d", gen.size, Bytes16)
 	}
@@ -67,25 +70,14 @@ func TestGeneratorOptions(t *testing.T) {
 			wantEnc:  HexEnc,
 			wantLen:  64,
 		},
-		{
-			name:     "invalid size falls back to 16",
-			opts:     []Options{WithSize(Size(0))},
-			wantSize: int(Bytes16),
-			wantEnc:  UrlEnc,
-			wantLen:  22,
-		},
-		{
-			name:     "invalid encoding falls back to url",
-			opts:     []Options{WithEncoding(Encoding(0))},
-			wantSize: int(Bytes16),
-			wantEnc:  UrlEnc,
-			wantLen:  22,
-		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gen := NewGenerator(tt.opts...)
+			gen, err := NewGenerator(tt.opts...)
+			if err != nil {
+				t.Fatalf("NewGenerator: %v", err)
+			}
 			if gen.size != tt.wantSize {
 				t.Fatalf("size = %d, want %d", gen.size, tt.wantSize)
 			}
@@ -102,6 +94,62 @@ func TestGeneratorOptions(t *testing.T) {
 			if err := gen.ValidateID(id); err != nil {
 				t.Fatalf("ValidateID(%q): %v", id, err)
 			}
+		})
+	}
+}
+
+func TestNewGeneratorInvalidOptions(t *testing.T) {
+	tests := []struct {
+		name     string
+		opts     []Options
+		sentinel error
+		code     reqiderr.Code
+	}{
+		{
+			name:     "zero size",
+			opts:     []Options{WithSize(Size(0))},
+			sentinel: reqiderr.ErrUnsupportedSize,
+			code:     reqiderr.CodeUnsupportedSize,
+		},
+		{
+			name:     "unsupported size",
+			opts:     []Options{WithSize(Size(999))},
+			sentinel: reqiderr.ErrUnsupportedSize,
+			code:     reqiderr.CodeUnsupportedSize,
+		},
+		{
+			name:     "zero encoding",
+			opts:     []Options{WithEncoding(Encoding(0))},
+			sentinel: reqiderr.ErrUnsupportedEncoding,
+			code:     reqiderr.CodeUnsupportedEncoding,
+		},
+		{
+			name:     "unsupported encoding",
+			opts:     []Options{WithEncoding(Encoding(999))},
+			sentinel: reqiderr.ErrUnsupportedEncoding,
+			code:     reqiderr.CodeUnsupportedEncoding,
+		},
+		{
+			name:     "unsupported size and encoding",
+			opts:     []Options{WithSize(Size(999)), WithEncoding(Encoding(999))},
+			sentinel: reqiderr.ErrUnsupportedEncoding,
+			code:     reqiderr.CodeUnsupportedEncoding,
+		},
+		{
+			name:     "invalid option overrides valid option",
+			opts:     []Options{WithSize(Bytes32), WithEncoding(HexEnc), WithSize(Size(0))},
+			sentinel: reqiderr.ErrUnsupportedSize,
+			code:     reqiderr.CodeUnsupportedSize,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gen, err := NewGenerator(tt.opts...)
+			if gen != nil {
+				t.Fatalf("NewGenerator returned %#v, want nil on invalid config", gen)
+			}
+			requireCoded(t, err, tt.sentinel, tt.code)
 		})
 	}
 }
@@ -272,7 +320,10 @@ func TestValidateIDRejectsNonCanonicalEncodings(t *testing.T) {
 }
 
 func TestRandomInjectAndReplace(t *testing.T) {
-	gen := NewGenerator()
+	gen, err := NewGenerator()
+	if err != nil {
+		t.Fatalf("NewGenerator: %v", err)
+	}
 
 	ctx, err := gen.InjectID(context.Background())
 	if err != nil {

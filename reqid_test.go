@@ -21,6 +21,15 @@ func mustWithCtx(t *testing.T, ctx context.Context, id string) context.Context {
 	return got
 }
 
+func mustNewRandom(t *testing.T, opts ...reqid.RandomOption) reqid.Generator {
+	t.Helper()
+	gen, err := reqid.NewRandom(opts...)
+	if err != nil {
+		t.Fatalf("NewRandom: %v", err)
+	}
+	return gen
+}
+
 func TestUUIDv7Generator(t *testing.T) {
 	for name, gen := range map[string]reqid.Generator{
 		"New":       reqid.New(),
@@ -70,7 +79,7 @@ func TestRandomGenerator(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gen := reqid.NewRandom(tt.opts...)
+			gen := mustNewRandom(t, tt.opts...)
 
 			id, err := gen.GenerateID()
 			if err != nil {
@@ -148,7 +157,7 @@ func TestErrorCodes(t *testing.T) {
 	requireCodedError(t, uuidGen.ValidateID("not-a-uuid"), reqid.ErrInvalidUUID, reqid.CodeInvalidUUID)
 	requireCodedError(t, uuidGen.ValidateID(uuid.NewV4().String()), reqid.ErrInvalidUUIDVersion, reqid.CodeInvalidUUIDVersion)
 
-	randomGen := reqid.NewRandom()
+	randomGen := mustNewRandom(t)
 	requireCodedError(t, randomGen.ValidateID("short"), reqid.ErrInvalidID, reqid.CodeInvalidID)
 }
 
@@ -237,7 +246,7 @@ func (g *countingGenerator) ReplaceID(ctx context.Context) (context.Context, err
 func TestInjectID(t *testing.T) {
 	for name, gen := range map[string]reqid.Generator{
 		"New":    reqid.New(),
-		"Random": reqid.NewRandom(),
+		"Random": mustNewRandom(t),
 	} {
 		t.Run(name, func(t *testing.T) {
 			ctx, err := gen.InjectID(context.Background())
@@ -324,7 +333,7 @@ func TestInjectIDEmptyStoredValueGenerates(t *testing.T) {
 func TestReplaceIDMissing(t *testing.T) {
 	for name, gen := range map[string]reqid.Generator{
 		"New":    reqid.New(),
-		"Random": reqid.NewRandom(),
+		"Random": mustNewRandom(t),
 	} {
 		t.Run(name, func(t *testing.T) {
 			ctx, err := gen.ReplaceID(context.Background())
@@ -382,7 +391,7 @@ func TestErrorCodesAreUnique(t *testing.T) {
 }
 
 func TestRandomGeneratorBadCases(t *testing.T) {
-	gen := reqid.NewRandom()
+	gen := mustNewRandom(t)
 
 	for _, id := range []string{
 		"",
@@ -400,7 +409,7 @@ func TestRandomGeneratorBadCases(t *testing.T) {
 		})
 	}
 
-	hexGen := reqid.NewRandom(reqid.WithEncoding(reqid.EncodingHex))
+	hexGen := mustNewRandom(t, reqid.WithEncoding(reqid.EncodingHex))
 	id, err := hexGen.GenerateID()
 	if err != nil {
 		t.Fatalf("GenerateID: %v", err)
@@ -431,38 +440,69 @@ func TestRandomGeneratorBadCases(t *testing.T) {
 	}
 }
 
-func TestRandomUnsupportedOptionFallbacks(t *testing.T) {
-	gen := reqid.NewRandom(
-		reqid.WithSize(reqid.Size(0)),
-		reqid.WithEncoding(reqid.Encoding(0)),
-	)
-	id, err := gen.GenerateID()
-	if err != nil {
-		t.Fatalf("GenerateID: %v", err)
-	}
-	if len(id) != 22 {
-		t.Fatalf("len(id) = %d, want 22 for fallback Size16 + Base64URL", len(id))
-	}
-	if err := gen.ValidateID(id); err != nil {
-		t.Fatalf("ValidateID(%q): %v", id, err)
+func TestRandomUnsupportedOptions(t *testing.T) {
+	tests := []struct {
+		name     string
+		opts     []reqid.RandomOption
+		sentinel error
+		code     reqid.ErrorCode
+	}{
+		{
+			name:     "zero size",
+			opts:     []reqid.RandomOption{reqid.WithSize(reqid.Size(0))},
+			sentinel: reqid.ErrUnsupportedSize,
+			code:     reqid.CodeUnsupportedSize,
+		},
+		{
+			name:     "unsupported size",
+			opts:     []reqid.RandomOption{reqid.WithSize(reqid.Size(999))},
+			sentinel: reqid.ErrUnsupportedSize,
+			code:     reqid.CodeUnsupportedSize,
+		},
+		{
+			name:     "zero encoding",
+			opts:     []reqid.RandomOption{reqid.WithEncoding(reqid.Encoding(0))},
+			sentinel: reqid.ErrUnsupportedEncoding,
+			code:     reqid.CodeUnsupportedEncoding,
+		},
+		{
+			name:     "unsupported encoding",
+			opts:     []reqid.RandomOption{reqid.WithEncoding(reqid.Encoding(999))},
+			sentinel: reqid.ErrUnsupportedEncoding,
+			code:     reqid.CodeUnsupportedEncoding,
+		},
+		{
+			name: "unsupported size and encoding",
+			opts: []reqid.RandomOption{
+				reqid.WithSize(reqid.Size(999)),
+				reqid.WithEncoding(reqid.Encoding(999)),
+			},
+			sentinel: reqid.ErrUnsupportedEncoding,
+			code:     reqid.CodeUnsupportedEncoding,
+		},
+		{
+			name: "invalid option overrides valid option",
+			opts: []reqid.RandomOption{
+				reqid.WithSize(reqid.Size32),
+				reqid.WithEncoding(reqid.EncodingHex),
+				reqid.WithSize(reqid.Size(0)),
+			},
+			sentinel: reqid.ErrUnsupportedSize,
+			code:     reqid.CodeUnsupportedSize,
+		},
 	}
 
-	sizeGen := reqid.NewRandom(reqid.WithSize(reqid.Size(999)))
-	id, err = sizeGen.GenerateID()
-	if err != nil {
-		t.Fatalf("GenerateID: %v", err)
-	}
-	if len(id) != 22 {
-		t.Fatalf("len(id) = %d, want 22 for fallback Size16", len(id))
-	}
-
-	encGen := reqid.NewRandom(reqid.WithEncoding(reqid.Encoding(999)))
-	id, err = encGen.GenerateID()
-	if err != nil {
-		t.Fatalf("GenerateID: %v", err)
-	}
-	if len(id) != 22 || strings.ContainsAny(id, "+/=") {
-		t.Fatalf("id = %q, want unpadded base64url from Size16", id)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gen, err := reqid.NewRandom(tt.opts...)
+			if gen != nil {
+				t.Fatalf("NewRandom returned generator %v, want nil on invalid config", gen)
+			}
+			if !errors.Is(err, tt.sentinel) {
+				t.Fatalf("NewRandom error = %v, want %v", err, tt.sentinel)
+			}
+			requireErrorCode(t, err, tt.code)
+		})
 	}
 }
 
@@ -657,7 +697,7 @@ func TestInjectIDGenerateError(t *testing.T) {
 }
 
 func TestRandomGeneratorConcurrentUse(t *testing.T) {
-	gen := reqid.NewRandom()
+	gen := mustNewRandom(t)
 
 	const workers = 16
 	ids := make(chan string, workers)
@@ -717,7 +757,10 @@ func FuzzUUIDv7ValidateID(f *testing.F) {
 }
 
 func FuzzRandomValidateID(f *testing.F) {
-	gen := reqid.NewRandom()
+	gen, err := reqid.NewRandom()
+	if err != nil {
+		f.Fatalf("NewRandom: %v", err)
+	}
 	validID, err := gen.GenerateID()
 	if err != nil {
 		f.Fatalf("GenerateID: %v", err)
