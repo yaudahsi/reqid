@@ -2,6 +2,7 @@ package reqiderr
 
 import "fmt"
 
+// Code identifies an error category.
 type Code string
 
 const (
@@ -16,12 +17,14 @@ const (
 	CodeUnknown             Code = "REQID_UNKNOWN"
 )
 
+// Error is a coded error with an optional cause.
 type Error struct {
 	Code    Code
 	Message string
 	Cause   error
 }
 
+// Error formats the code, message, and cause.
 func (e *Error) Error() string {
 	if e == nil {
 		return "<nil>"
@@ -32,6 +35,7 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("%s: %s", e.Code, e.Message)
 }
 
+// Unwrap returns the underlying cause, if any.
 func (e *Error) Unwrap() error {
 	if e == nil {
 		return nil
@@ -39,6 +43,7 @@ func (e *Error) Unwrap() error {
 	return e.Cause
 }
 
+// Is reports whether target is an *Error with the same Code.
 func (e *Error) Is(target error) bool {
 	if e == nil {
 		return false
@@ -47,6 +52,7 @@ func (e *Error) Is(target error) bool {
 	return ok && e.Code == t.Code
 }
 
+// New returns an *Error with the given code, message, and cause.
 func New(code Code, message string, cause error) *Error {
 	return &Error{
 		Code:    code,
@@ -86,6 +92,7 @@ func WithMessage(base error, message string) *Error {
 	}
 }
 
+// Sentinel errors matched by Code through errors.Is.
 var (
 	ErrInvalidID           = New(CodeInvalidID, "invalid id", nil)
 	ErrInvalidUUID         = New(CodeInvalidUUID, "invalid uuid", nil)
