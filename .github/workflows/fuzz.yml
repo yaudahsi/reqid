@@ -1,0 +1,39 @@
+name: Go Fuzz
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        fuzz:
+          - FuzzUUIDv7ValidateID
+          - FuzzRandomValidateID
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Fuzz
+        env:
+          FUZZ_TARGET: ${{ matrix.fuzz }}
+        run: go test -run=^$ -fuzz="^${FUZZ_TARGET}$" -fuzztime=30s .
