@@ -84,6 +84,10 @@ ctx, err := gen.InjectID(r.Context())
 
 This keeps untrusted headers out of the context while allowing trusted upstream services to pass their IDs through.
 
+`ValidateID` checks only the format and canonical encoding of an ID. It does not prove that the ID is authentic, was issued by your system, or came from a trusted source. Any client can send a syntactically valid ID.
+
+Only propagate an incoming ID when it comes from a trusted proxy or internal service. At the public edge, prefer `gen.ReplaceID(r.Context())` so clients cannot choose or collide request IDs. If authenticity is required, use signed IDs (for example, an HMAC) outside this library.
+
 ### Using UUIDv7
 
 `New` and `NewUUIDv7` return the same UUIDv7 generator. UUIDv7 values are sortable by creation time and use the canonical UUID string form.
@@ -156,7 +160,7 @@ func (g prefixGenerator) ReplaceID(ctx context.Context) (context.Context, error)
 
 ### `New` and `NewUUIDv7`
 
-Return a generator that creates version 7 UUID strings. `ValidateID` parses the string as a UUID, checks that the version is 7, and checks that the variant is RFC 4122. `InjectID` and `ReplaceID` follow the context rules below.
+Return a generator that creates version 7 UUID strings. `ValidateID` accepts only the canonical lowercase hyphenated 36-character UUID form, then checks that the version is 7 and the variant is RFC 4122. `InjectID` and `ReplaceID` follow the context rules below.
 
 ### `NewRandom`
 
@@ -164,7 +168,7 @@ Returns a `crypto/rand`-backed generator configured by the given `RandomOption` 
 
 `GenerateID` reads random bytes, encodes them, and can return `ErrRandomReadFailed` if the system random source fails.
 
-`ValidateID` checks that the ID has the exact encoded length for the configured size and encoding and that it decodes to the configured number of bytes.
+`ValidateID` checks that the ID has the exact length and canonical encoding produced by the configured size and encoding, and that it decodes to the configured number of bytes. Non-canonical forms are rejected.
 
 ### `WithSize` and `WithEncoding`
 
@@ -174,7 +178,7 @@ Returns a `crypto/rand`-backed generator configured by the given `RandomOption` 
 
 ### `WithCtx` and `FromCtx`
 
-`WithCtx` returns a context carrying the given ID and an error. Passing an empty ID returns `ErrEmptyID` and a nil context. A nil context is replaced with `context.Background()`.
+`WithCtx` returns a context carrying the given ID and an error. Passing an empty ID returns `ErrEmptyID` together with the original context unchanged (or `context.Background()` when the input context is nil). A nil context is replaced with `context.Background()`.
 
 `FromCtx` returns the stored ID and whether a non-empty value was found. A nil context or an empty stored value reports no ID.
 
@@ -184,9 +188,9 @@ Returns a `crypto/rand`-backed generator configured by the given `RandomOption` 
 
 `GenerateID` returns a new request ID.
 
-`ValidateID` reports whether an ID is valid for the generator.
+`ValidateID` reports whether an ID is in the canonical format produced by the generator. It validates format only, not the origin or authenticity of the ID.
 
-`InjectID` generates an ID and stores it only when the context has no ID yet. When an ID is already present, it returns the same context unchanged and does not call `GenerateID`.
+`InjectID` generates an ID and stores it only when the context has no ID yet. When an ID is already present, it returns the same context unchanged and does not call `GenerateID`. An existing ID is kept as-is without validation or authenticity checks.
 
 `ReplaceID` always generates a new ID and overwrites any existing one. If generation fails, it returns the original context together with the error.
 
@@ -224,15 +228,15 @@ if errors.As(err, &coded) {
 
 ## Notes and hidden behavior
 
-- `WithCtx` rejects an empty ID with `ErrEmptyID` and returns a nil context. `FromCtx` treats an empty stored value as missing, so `InjectID` generates a new ID when the stored value is empty.
+- `WithCtx` rejects an empty ID with `ErrEmptyID` and returns the original context unchanged (or `context.Background()` for a nil context). `FromCtx` treats an empty stored value as missing, so `InjectID` generates a new ID when the stored value is empty.
 - `InjectID` does not validate an existing non-empty ID. Any non-empty value stored in the context, even an invalid one, is kept.
 - `ReplaceID` does not modify the original context on error. It returns that context and the error, leaving any existing ID intact.
 - Unsupported values passed to `WithSize` fall back to the default `Size16`.
 - Unsupported values passed to `WithEncoding` fall back to `EncodingBase64URL`.
 - Invalid options do not cause an error.
-- Hex IDs are generated in lowercase, but `ValidateID` uses `hex.DecodeString` and therefore accepts uppercase hexadecimal digits too.
-- Base64URL encoding is unpadded and uses the URL-safe alphabet. Padded values fail validation.
-- UUIDv7 `ValidateID` reports `ErrInvalidUUID` when parsing fails, `ErrInvalidUUIDVersion` when the version is not 7, and `ErrInvalidUUIDVariant` when the variant bits are not RFC 4122.
+- Hex IDs are generated and validated in lowercase only; uppercase hexadecimal digits are rejected.
+- Base64URL encoding is unpadded and uses the URL-safe alphabet. Padded values and non-canonical trailing bits fail validation.
+- UUIDv7 `ValidateID` reports `ErrInvalidUUID` when parsing fails or the string is not in the canonical lowercase hyphenated form, `ErrInvalidUUIDVersion` when the version is not 7, and `ErrInvalidUUIDVariant` when the variant bits are not RFC 4122.
 - `NewRandom` applies options during construction. The returned generator does not mutate afterward, so it can be shared across goroutines. Custom `Generator` implementations are responsible for their own concurrency safety.
 
 ## Testing

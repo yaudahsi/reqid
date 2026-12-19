@@ -15,16 +15,20 @@ var Key = ctxid.Key
 type Generator interface {
 	// GenerateID returns a new request ID.
 	GenerateID() (string, error)
-	// ValidateID reports whether id is valid for this generator.
+	// ValidateID reports whether id is in the canonical format produced by
+	// this generator. It validates the format only, not the origin or
+	// authenticity of the ID.
 	ValidateID(id string) error
 	// InjectID stores a generated ID in ctx unless ctx already carries one.
+	// An existing ID is kept as-is without validation or authenticity checks.
 	InjectID(ctx context.Context) (context.Context, error)
 	// ReplaceID stores a newly generated ID in ctx, overwriting any existing ID.
 	ReplaceID(ctx context.Context) (context.Context, error)
 }
 
 // WithCtx returns a context carrying the given ID. It returns ErrEmptyID when
-// id is empty. A nil ctx is replaced with context.Background().
+// id is empty, together with the original context unchanged. A nil ctx is
+// replaced with context.Background().
 func WithCtx(ctx context.Context, id string) (context.Context, error) {
 	return ctxid.WithCtx(ctx, id)
 }
@@ -66,7 +70,7 @@ func WithEncoding(encode Encoding) RandomOption {
 }
 
 // WithSize sets the number of random bytes for NewRandom. Unsupported values
-// fall back to Size32.
+// fall back to Size16.
 func WithSize(size Size) RandomOption {
 	return random.WithSize(size)
 }
