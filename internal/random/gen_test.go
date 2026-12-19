@@ -211,6 +211,21 @@ func TestValidateIDBadCases(t *testing.T) {
 			hasCause: true,
 		},
 		{
+			name:     "hex uppercase",
+			gen:      &generatorRandom{size: int(Bytes16), encode: HexEnc},
+			id:       strings.Repeat("A", 32),
+			sentinel: reqiderr.ErrInvalidID,
+			code:     reqiderr.CodeInvalidID,
+		},
+		{
+			name:     "url non-canonical trailing bits",
+			gen:      &generatorRandom{size: int(Bytes16), encode: UrlEnc},
+			id:       strings.Repeat("A", 21) + "B",
+			sentinel: reqiderr.ErrInvalidID,
+			code:     reqiderr.CodeInvalidID,
+			hasCause: true,
+		},
+		{
 			name:     "url padded",
 			gen:      &generatorRandom{size: int(Bytes16), encode: UrlEnc},
 			id:       strings.Repeat("a", 22) + "=",
@@ -233,7 +248,7 @@ func TestValidateIDBadCases(t *testing.T) {
 	}
 }
 
-func TestValidateIDAcceptsUppercaseHex(t *testing.T) {
+func TestValidateIDRejectsNonCanonicalEncodings(t *testing.T) {
 	gen := &generatorRandom{size: int(Bytes16), encode: HexEnc}
 	id, err := gen.GenerateID()
 	if err != nil {
@@ -242,9 +257,18 @@ func TestValidateIDAcceptsUppercaseHex(t *testing.T) {
 	if id != strings.ToLower(id) {
 		t.Fatalf("id = %q, want lowercase hex", id)
 	}
-	if err := gen.ValidateID(strings.ToUpper(id)); err != nil {
-		t.Fatalf("ValidateID(uppercase) = %v, want nil", err)
+	err = gen.ValidateID(strings.ToUpper(id))
+	if !errors.Is(err, reqiderr.ErrInvalidID) {
+		t.Fatalf("ValidateID(uppercase) = %v, want ErrInvalidID", err)
 	}
+	requireCoded(t, err, reqiderr.ErrInvalidID, reqiderr.CodeInvalidID)
+
+	urlGen := &generatorRandom{size: int(Bytes16), encode: UrlEnc}
+	err = urlGen.ValidateID(strings.Repeat("A", 21) + "B")
+	if !errors.Is(err, reqiderr.ErrInvalidID) {
+		t.Fatalf("ValidateID(non-canonical) = %v, want ErrInvalidID", err)
+	}
+	requireCoded(t, err, reqiderr.ErrInvalidID, reqiderr.CodeInvalidID)
 }
 
 func TestRandomInjectAndReplace(t *testing.T) {

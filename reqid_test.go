@@ -2,6 +2,7 @@ package reqid_test
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"strings"
 	"sync"
@@ -177,8 +178,11 @@ func TestWithCtxAndFromCtx(t *testing.T) {
 		t.Fatalf("WithCtx(empty) error = %v, want %v", err, reqid.ErrEmptyID)
 	}
 	requireErrorCode(t, err, reqid.CodeEmptyID)
-	if empty != nil {
-		t.Fatalf("WithCtx(empty) context = %v, want nil", empty)
+	if empty == nil {
+		t.Fatalf("WithCtx(empty) context = %v, want non-nil", empty)
+	}
+	if empty != context.Background() {
+		t.Fatalf("WithCtx(empty) context = %v, want original context", empty)
 	}
 
 	storedEmpty := context.WithValue(context.Background(), reqid.Key, "")
@@ -404,8 +408,15 @@ func TestRandomGeneratorBadCases(t *testing.T) {
 	if id != strings.ToLower(id) {
 		t.Fatalf("hex ID %q is not lowercase", id)
 	}
-	if err := hexGen.ValidateID(strings.ToUpper(id)); err != nil {
-		t.Fatalf("ValidateID(uppercase hex) = %v, want nil", err)
+	if err := hexGen.ValidateID(strings.ToUpper(id)); !errors.Is(err, reqid.ErrInvalidID) {
+		t.Fatalf("ValidateID(uppercase hex) = %v, want ErrInvalidID", err)
+	} else {
+		requireErrorCode(t, err, reqid.CodeInvalidID)
+	}
+	if err := gen.ValidateID(strings.Repeat("A", 21) + "B"); !errors.Is(err, reqid.ErrInvalidID) {
+		t.Fatalf("ValidateID(non-canonical base64url) = %v, want ErrInvalidID", err)
+	} else {
+		requireErrorCode(t, err, reqid.CodeInvalidID)
 	}
 	for _, bad := range []string{
 		strings.Repeat("g", 32),
@@ -457,6 +468,7 @@ func TestRandomUnsupportedOptionFallbacks(t *testing.T) {
 
 func TestUUIDBadCases(t *testing.T) {
 	gen := reqid.New()
+	valid := uuid.NewV7().String()
 
 	for _, tc := range []struct {
 		name     string
@@ -473,6 +485,30 @@ func TestUUIDBadCases(t *testing.T) {
 		{
 			name:     "malformed",
 			id:       "not-a-uuid",
+			sentinel: reqid.ErrInvalidUUID,
+			code:     reqid.CodeInvalidUUID,
+		},
+		{
+			name:     "uppercase",
+			id:       strings.ToUpper(valid),
+			sentinel: reqid.ErrInvalidUUID,
+			code:     reqid.CodeInvalidUUID,
+		},
+		{
+			name:     "no hyphens",
+			id:       strings.ReplaceAll(valid, "-", ""),
+			sentinel: reqid.ErrInvalidUUID,
+			code:     reqid.CodeInvalidUUID,
+		},
+		{
+			name:     "braced",
+			id:       "{" + valid + "}",
+			sentinel: reqid.ErrInvalidUUID,
+			code:     reqid.CodeInvalidUUID,
+		},
+		{
+			name:     "urn",
+			id:       "urn:uuid:" + valid,
 			sentinel: reqid.ErrInvalidUUID,
 			code:     reqid.CodeInvalidUUID,
 		},
@@ -655,4 +691,53 @@ func TestRandomGeneratorConcurrentUse(t *testing.T) {
 	if len(seen) != workers {
 		t.Fatalf("generated %d IDs, want %d", len(seen), workers)
 	}
+}
+
+func FuzzUUIDv7ValidateID(f *testing.F) {
+	gen := reqid.New()
+	validID, err := gen.GenerateID()
+	if err != nil {
+		f.Fatalf("GenerateID: %v", err)
+	}
+	f.Add(validID)
+	f.Add("")
+	f.Add("not-a-uuid")
+	f.Add(strings.ToUpper(validID))
+	f.Add("urn:uuid:" + validID)
+	f.Fuzz(func(t *testing.T, id string) {
+		if err := gen.ValidateID(id); err == nil {
+			if len(id) != 36 {
+				t.Fatalf("ValidateID(%q) = nil, want length 36", id)
+			}
+			if id != strings.ToLower(id) {
+				t.Fatalf("ValidateID(%q) = nil, want lowercase canonical form", id)
+			}
+		}
+	})
+}
+
+func FuzzRandomValidateID(f *testing.F) {
+	gen := reqid.NewRandom()
+	validID, err := gen.GenerateID()
+	if err != nil {
+		f.Fatalf("GenerateID: %v", err)
+	}
+	f.Add(validID)
+	f.Add("")
+	f.Add("short")
+	f.Add(strings.Repeat("A", 21) + "B")
+	f.Fuzz(func(t *testing.T, id string) {
+		if err := gen.ValidateID(id); err == nil {
+			if len(id) != 22 {
+				t.Fatalf("ValidateID(%q) = nil, want length 22", id)
+			}
+			decoded, err := base64.RawURLEncoding.Strict().DecodeString(id)
+			if err != nil {
+				t.Fatalf("ValidateID(%q) = nil, decode: %v", id, err)
+			}
+			if base64.RawURLEncoding.EncodeToString(decoded) != id {
+				t.Fatalf("ValidateID(%q) = nil, want canonical base64url", id)
+			}
+		}
+	})
 }

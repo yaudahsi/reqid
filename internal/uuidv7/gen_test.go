@@ -3,6 +3,7 @@ package uuidv7
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -42,6 +43,7 @@ func TestValidateIDBadCases(t *testing.T) {
 
 	badVariant := uuid.NewV7()
 	badVariant[8] = 0x00
+	valid := uuid.NewV7().String()
 
 	tests := []struct {
 		name     string
@@ -58,6 +60,30 @@ func TestValidateIDBadCases(t *testing.T) {
 		{
 			name:     "malformed",
 			id:       "not-a-uuid",
+			sentinel: reqiderr.ErrInvalidUUID,
+			code:     reqiderr.CodeInvalidUUID,
+		},
+		{
+			name:     "uppercase",
+			id:       strings.ToUpper(valid),
+			sentinel: reqiderr.ErrInvalidUUID,
+			code:     reqiderr.CodeInvalidUUID,
+		},
+		{
+			name:     "no hyphens",
+			id:       strings.ReplaceAll(valid, "-", ""),
+			sentinel: reqiderr.ErrInvalidUUID,
+			code:     reqiderr.CodeInvalidUUID,
+		},
+		{
+			name:     "braced",
+			id:       "{" + valid + "}",
+			sentinel: reqiderr.ErrInvalidUUID,
+			code:     reqiderr.CodeInvalidUUID,
+		},
+		{
+			name:     "urn",
+			id:       "urn:uuid:" + valid,
 			sentinel: reqiderr.ErrInvalidUUID,
 			code:     reqiderr.CodeInvalidUUID,
 		},

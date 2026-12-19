@@ -59,8 +59,11 @@ func TestWithCtxEmptyID(t *testing.T) {
 	if !errors.As(err, &coded) || coded.Code != reqiderr.CodeEmptyID {
 		t.Fatalf("WithCtx error = %v, want code %q", err, reqiderr.CodeEmptyID)
 	}
-	if ctx != nil {
-		t.Fatalf("WithCtx(empty) context = %v, want nil", ctx)
+	if ctx == nil {
+		t.Fatalf("WithCtx(empty) context = %v, want non-nil", ctx)
+	}
+	if ctx != context.Background() {
+		t.Fatalf("WithCtx(empty) context = %v, want original context", ctx)
 	}
 
 	var nilCtx context.Context
@@ -68,8 +71,11 @@ func TestWithCtxEmptyID(t *testing.T) {
 	if !errors.Is(err, reqiderr.ErrEmptyID) {
 		t.Fatalf("WithCtx(nil, empty) error = %v, want %v", err, reqiderr.ErrEmptyID)
 	}
-	if ctx != nil {
-		t.Fatalf("WithCtx(nil, empty) context = %v, want nil", ctx)
+	if ctx == nil {
+		t.Fatalf("WithCtx(nil, empty) context = %v, want non-nil", ctx)
+	}
+	if ctx != context.Background() {
+		t.Fatalf("WithCtx(nil, empty) context = %v, want background context", ctx)
 	}
 }
 
@@ -309,8 +315,8 @@ func TestInjectEmptyGeneratedIDReturnsError(t *testing.T) {
 	if !errors.Is(err, reqiderr.ErrEmptyID) {
 		t.Fatalf("Inject error = %v, want %v", err, reqiderr.ErrEmptyID)
 	}
-	if got != nil {
-		t.Fatalf("Inject context = %v, want nil", got)
+	if got != ctx {
+		t.Fatalf("Inject context = %v, want original context", got)
 	}
 	if gen.calls != 1 {
 		t.Fatalf("GenerateID calls = %d, want 1", gen.calls)
