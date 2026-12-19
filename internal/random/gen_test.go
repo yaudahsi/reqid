@@ -68,11 +68,11 @@ func TestGeneratorOptions(t *testing.T) {
 			wantLen:  64,
 		},
 		{
-			name:     "invalid size falls back to 32",
+			name:     "invalid size falls back to 16",
 			opts:     []Options{WithSize(Size(0))},
-			wantSize: int(Bytes32),
+			wantSize: int(Bytes16),
 			wantEnc:  UrlEnc,
-			wantLen:  43,
+			wantLen:  22,
 		},
 		{
 			name:     "invalid encoding falls back to url",
@@ -262,7 +262,10 @@ func TestRandomInjectAndReplace(t *testing.T) {
 		t.Fatalf("ValidateID(%q): %v", id, err)
 	}
 
-	existing := ctxid.WithCtx(context.Background(), "keep-me")
+	existing, err := ctxid.WithCtx(context.Background(), "keep-me")
+	if err != nil {
+		t.Fatalf("WithCtx: %v", err)
+	}
 	kept, err := gen.InjectID(existing)
 	if err != nil {
 		t.Fatalf("InjectID(existing): %v", err)

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/yaudahsi/reqid/internal/reqiderr"
 )
 
 type stubGenerator struct {
@@ -18,7 +20,10 @@ func (g *stubGenerator) GenerateID() (string, error) {
 }
 
 func TestWithCtxStoresID(t *testing.T) {
-	ctx := WithCtx(context.Background(), "req-123")
+	ctx, err := WithCtx(context.Background(), "req-123")
+	if err != nil {
+		t.Fatalf("WithCtx: %v", err)
+	}
 
 	got, ok := FromCtx(ctx)
 	if !ok || got != "req-123" {
@@ -33,7 +38,10 @@ func TestWithCtxStoresID(t *testing.T) {
 		t.Fatalf("FromCtx(child) = (%q, %v), want (%q, true)", got, ok, "req-123")
 	}
 
-	replaced := WithCtx(ctx, "req-456")
+	replaced, err := WithCtx(ctx, "req-456")
+	if err != nil {
+		t.Fatalf("WithCtx(replaced): %v", err)
+	}
 	if got, _ := FromCtx(replaced); got != "req-456" {
 		t.Fatalf("replaced ID = %q, want %q", got, "req-456")
 	}
@@ -43,17 +51,34 @@ func TestWithCtxStoresID(t *testing.T) {
 }
 
 func TestWithCtxEmptyID(t *testing.T) {
-	ctx := WithCtx(context.Background(), "")
+	ctx, err := WithCtx(context.Background(), "")
+	if !errors.Is(err, reqiderr.ErrEmptyID) {
+		t.Fatalf("WithCtx error = %v, want %v", err, reqiderr.ErrEmptyID)
+	}
+	var coded *reqiderr.Error
+	if !errors.As(err, &coded) || coded.Code != reqiderr.CodeEmptyID {
+		t.Fatalf("WithCtx error = %v, want code %q", err, reqiderr.CodeEmptyID)
+	}
+	if ctx != nil {
+		t.Fatalf("WithCtx(empty) context = %v, want nil", ctx)
+	}
 
-	got, ok := FromCtx(ctx)
-	if !ok || got != "" {
-		t.Fatalf("FromCtx = (%q, %v), want (\"\", true)", got, ok)
+	var nilCtx context.Context
+	ctx, err = WithCtx(nilCtx, "")
+	if !errors.Is(err, reqiderr.ErrEmptyID) {
+		t.Fatalf("WithCtx(nil, empty) error = %v, want %v", err, reqiderr.ErrEmptyID)
+	}
+	if ctx != nil {
+		t.Fatalf("WithCtx(nil, empty) context = %v, want nil", ctx)
 	}
 }
 
 func TestWithCtxNilContext(t *testing.T) {
 	var nilCtx context.Context
-	ctx := WithCtx(nilCtx, "req-1")
+	ctx, err := WithCtx(nilCtx, "req-1")
+	if err != nil {
+		t.Fatalf("WithCtx: %v", err)
+	}
 
 	if got, ok := FromCtx(ctx); !ok || got != "req-1" {
 		t.Fatalf("FromCtx = (%q, %v), want (%q, true)", got, ok, "req-1")
@@ -68,6 +93,11 @@ func TestFromCtxMissing(t *testing.T) {
 	var nilCtx context.Context
 	if id, ok := FromCtx(nilCtx); ok || id != "" {
 		t.Fatalf("FromCtx(nil) = (%q, %v), want (\"\", false)", id, ok)
+	}
+
+	empty := context.WithValue(context.Background(), Key, "")
+	if id, ok := FromCtx(empty); ok || id != "" {
+		t.Fatalf("FromCtx(empty value) = (%q, %v), want (\"\", false)", id, ok)
 	}
 }
 
@@ -101,7 +131,10 @@ func TestInjectNilContext(t *testing.T) {
 
 func TestInjectKeepsExistingID(t *testing.T) {
 	gen := &stubGenerator{id: "generated-1"}
-	ctx := WithCtx(context.Background(), "existing")
+	ctx, err := WithCtx(context.Background(), "existing")
+	if err != nil {
+		t.Fatalf("WithCtx: %v", err)
+	}
 
 	got, err := Inject(ctx, gen)
 	if err != nil {
@@ -120,7 +153,10 @@ func TestInjectKeepsExistingID(t *testing.T) {
 
 func TestReplaceReplacesExistingID(t *testing.T) {
 	gen := &stubGenerator{id: "generated-1"}
-	ctx := WithCtx(context.Background(), "existing")
+	ctx, err := WithCtx(context.Background(), "existing")
+	if err != nil {
+		t.Fatalf("WithCtx: %v", err)
+	}
 
 	got, err := Replace(ctx, gen)
 	if err != nil {
@@ -139,7 +175,7 @@ func TestReplaceReplacesExistingID(t *testing.T) {
 
 func TestReplaceMissingID(t *testing.T) {
 	gen := &stubGenerator{id: "generated-1"}
-	ctx := WithCtx(context.Background(), "")
+	ctx := context.Background()
 
 	got, err := Replace(ctx, gen)
 	if err != nil {
@@ -150,6 +186,22 @@ func TestReplaceMissingID(t *testing.T) {
 	}
 	if id, _ := FromCtx(got); id != "generated-1" {
 		t.Fatalf("ID = %q, want %q", id, "generated-1")
+	}
+}
+
+func TestReplaceEmptyStoredID(t *testing.T) {
+	gen := &stubGenerator{id: "generated-1"}
+	ctx := context.WithValue(context.Background(), Key, "")
+
+	got, err := Replace(ctx, gen)
+	if err != nil {
+		t.Fatalf("Replace: %v", err)
+	}
+	if gen.calls != 1 {
+		t.Fatalf("GenerateID calls = %d, want 1", gen.calls)
+	}
+	if id, ok := FromCtx(got); !ok || id != "generated-1" {
+		t.Fatalf("FromCtx = (%q, %v), want (%q, true)", id, ok, "generated-1")
 	}
 }
 
@@ -169,7 +221,10 @@ func TestReplaceNilContext(t *testing.T) {
 func TestReplaceGenerateError(t *testing.T) {
 	wantErr := errors.New("generate failed")
 	gen := &stubGenerator{err: wantErr}
-	ctx := WithCtx(context.Background(), "existing")
+	ctx, err := WithCtx(context.Background(), "existing")
+	if err != nil {
+		t.Fatalf("WithCtx: %v", err)
+	}
 
 	got, err := Replace(ctx, gen)
 	if !errors.Is(err, wantErr) {
@@ -213,7 +268,10 @@ func TestInjectGenerateError(t *testing.T) {
 func TestInjectExistingSkipsFailingGenerator(t *testing.T) {
 	wantErr := errors.New("generate failed")
 	gen := &stubGenerator{err: wantErr}
-	ctx := WithCtx(context.Background(), "existing")
+	ctx, err := WithCtx(context.Background(), "existing")
+	if err != nil {
+		t.Fatalf("WithCtx: %v", err)
+	}
 
 	got, err := Inject(ctx, gen)
 	if err != nil {
@@ -227,22 +285,35 @@ func TestInjectExistingSkipsFailingGenerator(t *testing.T) {
 	}
 }
 
-func TestInjectEmptyIDCountsAsExisting(t *testing.T) {
+func TestInjectEmptyStoredIDGeneratesNewID(t *testing.T) {
 	gen := &stubGenerator{id: "generated-1"}
-	ctx := WithCtx(context.Background(), "")
+	ctx := context.WithValue(context.Background(), Key, "")
 
 	got, err := Inject(ctx, gen)
 	if err != nil {
-		t.Fatalf("Inject(empty): %v", err)
+		t.Fatalf("Inject(empty stored): %v", err)
 	}
-	if got != ctx {
-		t.Fatal("Inject(empty) generated a new ID")
+	if gen.calls != 1 {
+		t.Fatalf("GenerateID calls = %d, want 1", gen.calls)
 	}
-	if gen.calls != 0 {
-		t.Fatalf("GenerateID calls = %d, want 0", gen.calls)
+	if id, ok := FromCtx(got); !ok || id != "generated-1" {
+		t.Fatalf("FromCtx = (%q, %v), want (%q, true)", id, ok, "generated-1")
 	}
-	if id, ok := FromCtx(got); !ok || id != "" {
-		t.Fatalf("FromCtx = (%q, %v), want (\"\", true)", id, ok)
+}
+
+func TestInjectEmptyGeneratedIDReturnsError(t *testing.T) {
+	gen := &stubGenerator{id: ""}
+	ctx := context.Background()
+
+	got, err := Inject(ctx, gen)
+	if !errors.Is(err, reqiderr.ErrEmptyID) {
+		t.Fatalf("Inject error = %v, want %v", err, reqiderr.ErrEmptyID)
+	}
+	if got != nil {
+		t.Fatalf("Inject context = %v, want nil", got)
+	}
+	if gen.calls != 1 {
+		t.Fatalf("GenerateID calls = %d, want 1", gen.calls)
 	}
 }
 

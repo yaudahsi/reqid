@@ -153,6 +153,7 @@ func TestSentinelErrors(t *testing.T) {
 		{ErrUnsupportedSize, CodeUnsupportedSize, "unsupported size"},
 		{ErrUnsupportedEncoding, CodeUnsupportedEncoding, "unsupported encoding"},
 		{ErrRandomReadFailed, CodeRandomReadFailed, "failed to read random bytes"},
+		{ErrEmptyID, CodeEmptyID, "cannot use empty id"},
 	}
 
 	for _, tt := range tests {

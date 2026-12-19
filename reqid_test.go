@@ -11,6 +11,15 @@ import (
 	"github.com/yaudahsi/reqid"
 )
 
+func mustWithCtx(t *testing.T, ctx context.Context, id string) context.Context {
+	t.Helper()
+	got, err := reqid.WithCtx(ctx, id)
+	if err != nil {
+		t.Fatalf("WithCtx(%q): %v", id, err)
+	}
+	return got
+}
+
 func TestUUIDv7Generator(t *testing.T) {
 	for name, gen := range map[string]reqid.Generator{
 		"New":       reqid.New(),
@@ -93,7 +102,7 @@ func (c customGenerator) ReplaceID(ctx context.Context) (context.Context, error)
 	if err != nil {
 		return ctx, err
 	}
-	return reqid.WithCtx(ctx, id), nil
+	return reqid.WithCtx(ctx, id)
 }
 func (customGenerator) ValidateID(id string) error {
 	if id != "custom-id" {
@@ -143,7 +152,7 @@ func TestErrorCodes(t *testing.T) {
 }
 
 func TestWithCtxAndFromCtx(t *testing.T) {
-	ctx := reqid.WithCtx(context.Background(), "req-123")
+	ctx := mustWithCtx(t, context.Background(), "req-123")
 	if got, ok := reqid.FromCtx(ctx); !ok || got != "req-123" {
 		t.Fatalf("FromCtx = (%q, %v), want (%q, true)", got, ok, "req-123")
 	}
@@ -154,9 +163,27 @@ func TestWithCtxAndFromCtx(t *testing.T) {
 		t.Fatal("FromCtx reported an ID on an empty context")
 	}
 
-	empty := reqid.WithCtx(context.Background(), "")
-	if got, ok := reqid.FromCtx(empty); !ok || got != "" {
-		t.Fatalf("FromCtx(empty) = (%q, %v), want (\"\", true)", got, ok)
+	var nilCtx context.Context
+	nilCtxResult, err := reqid.WithCtx(nilCtx, "req-nil")
+	if err != nil {
+		t.Fatalf("WithCtx(nil): %v", err)
+	}
+	if got, ok := reqid.FromCtx(nilCtxResult); !ok || got != "req-nil" {
+		t.Fatalf("FromCtx(nil ctx) = (%q, %v), want (%q, true)", got, ok, "req-nil")
+	}
+
+	empty, err := reqid.WithCtx(context.Background(), "")
+	if !errors.Is(err, reqid.ErrEmptyID) {
+		t.Fatalf("WithCtx(empty) error = %v, want %v", err, reqid.ErrEmptyID)
+	}
+	requireErrorCode(t, err, reqid.CodeEmptyID)
+	if empty != nil {
+		t.Fatalf("WithCtx(empty) context = %v, want nil", empty)
+	}
+
+	storedEmpty := context.WithValue(context.Background(), reqid.Key, "")
+	if got, ok := reqid.FromCtx(storedEmpty); ok || got != "" {
+		t.Fatalf("FromCtx(empty value) = (%q, %v), want (\"\", false)", got, ok)
 	}
 }
 
@@ -177,7 +204,7 @@ func (g failingGenerator) ReplaceID(ctx context.Context) (context.Context, error
 	if err != nil {
 		return ctx, err
 	}
-	return reqid.WithCtx(ctx, id), nil
+	return reqid.WithCtx(ctx, id)
 }
 
 type countingGenerator struct {
@@ -200,7 +227,7 @@ func (g *countingGenerator) ReplaceID(ctx context.Context) (context.Context, err
 	if err != nil {
 		return ctx, err
 	}
-	return reqid.WithCtx(ctx, id), nil
+	return reqid.WithCtx(ctx, id)
 }
 
 func TestInjectID(t *testing.T) {
@@ -221,7 +248,7 @@ func TestInjectID(t *testing.T) {
 				t.Fatalf("ValidateID(%q): %v", id, err)
 			}
 
-			existing := reqid.WithCtx(context.Background(), "keep-me")
+			existing := mustWithCtx(t, context.Background(), "keep-me")
 			same, err := gen.InjectID(existing)
 			if err != nil {
 				t.Fatalf("InjectID(existing): %v", err)
@@ -253,7 +280,7 @@ func TestInjectID(t *testing.T) {
 
 func TestInjectIDSkipsGenerationWhenPresent(t *testing.T) {
 	gen := &countingGenerator{}
-	ctx := reqid.WithCtx(context.Background(), "existing")
+	ctx := mustWithCtx(t, context.Background(), "existing")
 
 	got, err := gen.InjectID(ctx)
 	if err != nil {
@@ -271,6 +298,22 @@ func TestInjectIDSkipsGenerationWhenPresent(t *testing.T) {
 	}
 	if gen.calls != 1 {
 		t.Fatalf("GenerateID called %d times after ReplaceID, want 1", gen.calls)
+	}
+}
+
+func TestInjectIDEmptyStoredValueGenerates(t *testing.T) {
+	gen := &countingGenerator{}
+	ctx := context.WithValue(context.Background(), reqid.Key, "")
+
+	got, err := gen.InjectID(ctx)
+	if err != nil {
+		t.Fatalf("InjectID: %v", err)
+	}
+	if gen.calls != 1 {
+		t.Fatalf("GenerateID called %d times, want 1", gen.calls)
+	}
+	if id, ok := reqid.FromCtx(got); !ok || id != "generated-id" {
+		t.Fatalf("FromCtx = (%q, %v), want (%q, true)", id, ok, "generated-id")
 	}
 }
 
@@ -296,7 +339,7 @@ func TestReplaceIDMissing(t *testing.T) {
 }
 
 func TestReplaceIDGenerateError(t *testing.T) {
-	ctx := reqid.WithCtx(context.Background(), "existing")
+	ctx := mustWithCtx(t, context.Background(), "existing")
 	got, err := failingGenerator{}.ReplaceID(ctx)
 	if !errors.Is(err, errGenerateFailed) {
 		t.Fatalf("ReplaceID error = %v, want %v", err, errGenerateFailed)
@@ -319,6 +362,7 @@ func TestErrorCodesAreUnique(t *testing.T) {
 		reqid.CodeUnsupportedSize,
 		reqid.CodeUnsupportedEncoding,
 		reqid.CodeRandomReadFailed,
+		reqid.CodeEmptyID,
 		reqid.CodeUnknown,
 	}
 	seen := make(map[reqid.ErrorCode]bool, len(codes))
@@ -385,8 +429,8 @@ func TestRandomUnsupportedOptionFallbacks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateID: %v", err)
 	}
-	if len(id) != 43 {
-		t.Fatalf("len(id) = %d, want 43 for fallback Size32 + Base64URL", len(id))
+	if len(id) != 22 {
+		t.Fatalf("len(id) = %d, want 22 for fallback Size16 + Base64URL", len(id))
 	}
 	if err := gen.ValidateID(id); err != nil {
 		t.Fatalf("ValidateID(%q): %v", id, err)
@@ -397,8 +441,8 @@ func TestRandomUnsupportedOptionFallbacks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateID: %v", err)
 	}
-	if len(id) != 43 {
-		t.Fatalf("len(id) = %d, want 43 for fallback Size32", len(id))
+	if len(id) != 22 {
+		t.Fatalf("len(id) = %d, want 22 for fallback Size16", len(id))
 	}
 
 	encGen := reqid.NewRandom(reqid.WithEncoding(reqid.Encoding(999)))
@@ -520,6 +564,7 @@ func TestSentinelErrorsMatchCodes(t *testing.T) {
 		{reqid.ErrUnsupportedSize, reqid.CodeUnsupportedSize},
 		{reqid.ErrUnsupportedEncoding, reqid.CodeUnsupportedEncoding},
 		{reqid.ErrRandomReadFailed, reqid.CodeRandomReadFailed},
+		{reqid.ErrEmptyID, reqid.CodeEmptyID},
 	}
 
 	for _, tt := range tests {
@@ -535,7 +580,7 @@ func TestSentinelErrorsMatchCodes(t *testing.T) {
 
 func TestInjectKeepsInvalidExistingID(t *testing.T) {
 	gen := reqid.New()
-	ctx := reqid.WithCtx(context.Background(), "not-a-valid-id")
+	ctx := mustWithCtx(t, context.Background(), "not-a-valid-id")
 
 	got, err := gen.InjectID(ctx)
 	if err != nil {
@@ -553,7 +598,7 @@ func TestInjectKeepsInvalidExistingID(t *testing.T) {
 }
 
 func TestInjectIDGenerateError(t *testing.T) {
-	ctx := reqid.WithCtx(context.Background(), "existing")
+	ctx := mustWithCtx(t, context.Background(), "existing")
 	gen := failingGenerator{}
 
 	got, err := gen.InjectID(context.Background())

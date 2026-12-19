@@ -167,7 +167,10 @@ func TestInjectAndReplaceID(t *testing.T) {
 		t.Fatalf("FromCtx(InjectID(nil)) = (%q, %v), want generated ID", id, ok)
 	}
 
-	existing := ctxid.WithCtx(context.Background(), "keep-me")
+	existing, err := ctxid.WithCtx(context.Background(), "keep-me")
+	if err != nil {
+		t.Fatalf("WithCtx: %v", err)
+	}
 	kept, err := gen.InjectID(existing)
 	if err != nil {
 		t.Fatalf("InjectID(existing): %v", err)
