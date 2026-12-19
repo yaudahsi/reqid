@@ -8,9 +8,6 @@ import (
 	"github.com/yaudahsi/reqid/internal/uuidv7"
 )
 
-// Key is the context key under which the request ID is stored.
-var Key = ctxid.Key
-
 // Generator creates, validates, and stores request IDs in contexts.
 type Generator interface {
 	// GenerateID returns a new request ID.

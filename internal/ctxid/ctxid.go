@@ -8,8 +8,8 @@ import (
 
 type contextKey struct{}
 
-// Key is the context key under which the request ID is stored.
-var Key = contextKey{}
+// key is the unexported context key under which the request ID is stored.
+var key = contextKey{}
 
 type generator interface {
 	GenerateID() (string, error)
@@ -23,7 +23,7 @@ func WithCtx(ctx context.Context, id string) (context.Context, error) {
 	if id == "" {
 		return ctx, reqiderr.ErrEmptyID
 	}
-	return context.WithValue(ctx, Key, id), nil
+	return context.WithValue(ctx, key, id), nil
 }
 
 // FromCtx returns the ID stored in ctx and whether one was present.
@@ -34,7 +34,7 @@ func FromCtx(ctx context.Context) (string, bool) {
 		return "", false
 	}
 
-	id, ok := ctx.Value(Key).(string)
+	id, ok := ctx.Value(key).(string)
 	if id == "" {
 		return "", false
 	}
