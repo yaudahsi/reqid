@@ -42,7 +42,10 @@
 //
 //	incoming := r.Header.Get("X-Request-ID")
 //	if incoming != "" && gen.ValidateID(incoming) == nil {
-//		r = r.WithContext(reqid.WithCtx(r.Context(), incoming))
+//		ctxWithID, err := reqid.WithCtx(r.Context(), incoming)
+//		if err == nil {
+//			r = r.WithContext(ctxWithID)
+//		}
 //	}
 //	ctx, err := gen.InjectID(r.Context())
 //
@@ -111,9 +114,10 @@
 // the ID has the exact encoded length for the configured size and encoding and
 // that it decodes to the configured number of bytes.
 //
-// WithCtx returns a context carrying id. FromCtx returns the stored ID and
-// whether a value was found. A nil context is treated as context.Background by
-// WithCtx and reports no ID from FromCtx.
+// WithCtx returns a context carrying id. It returns ErrEmptyID and a nil context
+// when id is empty. FromCtx returns the stored non-empty ID and whether a value
+// was found. A nil context is treated as context.Background by WithCtx and
+// reports no ID from FromCtx.
 //
 // Generator.InjectID generates an ID and stores it only when ctx has no ID yet.
 // When an ID is already present, InjectID returns the same context unchanged and
@@ -133,7 +137,7 @@
 // Generator methods return *Error values for coded failures. Use errors.Is with
 // the sentinel errors (ErrInvalidID, ErrInvalidUUID, ErrInvalidUUIDVersion,
 // ErrInvalidUUIDVariant, ErrInvalidConfig, ErrUnsupportedSize,
-// ErrUnsupportedEncoding, ErrRandomReadFailed) or errors.As into a *Error to
+// ErrUnsupportedEncoding, ErrRandomReadFailed, ErrEmptyID) or errors.As into a *Error to
 // read the ErrorCode.
 //
 // Every Error has a Code, a Message, and an optional Cause. Error.Is compares
@@ -143,18 +147,19 @@
 //
 // # Notes and hidden behavior
 //
-// WithCtx accepts an empty string. FromCtx returns ("", true) for that context,
-// and InjectID treats it as an existing ID rather than generating a new one.
+// WithCtx rejects an empty ID with ErrEmptyID and returns a nil context. FromCtx
+// treats an empty stored value as missing, so InjectID generates a new ID when
+// the stored value is empty.
 //
-// InjectID does not validate an existing ID. Any value stored by WithCtx, even
-// an invalid or empty one, is kept.
+// InjectID does not validate an existing non-empty ID. Any non-empty value
+// stored in the context, even an invalid one, is kept.
 //
 // ReplaceID does not modify the original context on error. It returns that
 // context and the error, leaving any existing ID intact.
 //
-// Unsupported values passed to WithSize fall back to Size32, not to the
-// NewRandom default Size16. Unsupported values passed to WithEncoding fall back
-// to EncodingBase64URL. Invalid options do not cause an error.
+// Unsupported values passed to WithSize fall back to the default Size16.
+// Unsupported values passed to WithEncoding fall back to EncodingBase64URL.
+// Invalid options do not cause an error.
 //
 // Random IDs encoded as hex are generated in lowercase, but ValidateID uses
 // hex.DecodeString and therefore accepts uppercase hexadecimal digits too.

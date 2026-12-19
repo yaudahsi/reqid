@@ -26,6 +26,8 @@ const (
 	CodeUnsupportedEncoding ErrorCode = reqiderr.CodeUnsupportedEncoding
 	// CodeRandomReadFailed reports a failure while reading crypto/rand.
 	CodeRandomReadFailed ErrorCode = reqiderr.CodeRandomReadFailed
+	// CodeEmptyID reports an attempt to store an empty ID in a context.
+	CodeEmptyID ErrorCode = reqiderr.CodeEmptyID
 	// CodeUnknown wraps an error that is not a reqid error.
 	CodeUnknown ErrorCode = reqiderr.CodeUnknown
 )
@@ -40,4 +42,5 @@ var (
 	ErrUnsupportedSize     = reqiderr.ErrUnsupportedSize
 	ErrUnsupportedEncoding = reqiderr.ErrUnsupportedEncoding
 	ErrRandomReadFailed    = reqiderr.ErrRandomReadFailed
+	ErrEmptyID             = reqiderr.ErrEmptyID
 )

@@ -73,7 +73,10 @@ Validate an incoming header before storing it. `InjectID` then keeps that ID and
 ```go
 incoming := r.Header.Get("X-Request-ID")
 if incoming != "" && gen.ValidateID(incoming) == nil {
-	r = r.WithContext(reqid.WithCtx(r.Context(), incoming))
+	ctxWithID, err := reqid.WithCtx(r.Context(), incoming)
+	if err == nil {
+		r = r.WithContext(ctxWithID)
+	}
 }
 
 ctx, err := gen.InjectID(r.Context())
@@ -145,7 +148,7 @@ func (g prefixGenerator) ReplaceID(ctx context.Context) (context.Context, error)
 	if err != nil {
 		return ctx, err
 	}
-	return reqid.WithCtx(ctx, id), nil
+	return reqid.WithCtx(ctx, id)
 }
 ```
 
@@ -171,9 +174,9 @@ Returns a `crypto/rand`-backed generator configured by the given `RandomOption` 
 
 ### `WithCtx` and `FromCtx`
 
-`WithCtx` returns a context carrying the given ID. A nil context is replaced with `context.Background()`.
+`WithCtx` returns a context carrying the given ID and an error. Passing an empty ID returns `ErrEmptyID` and a nil context. A nil context is replaced with `context.Background()`.
 
-`FromCtx` returns the stored ID and whether a value was found. A nil context reports no ID.
+`FromCtx` returns the stored ID and whether a non-empty value was found. A nil context or an empty stored value reports no ID.
 
 `Key` is the exported context key used to store the ID. `WithCtx` and `FromCtx` use it internally, and callers can read it with `ctx.Value(reqid.Key)`.
 
@@ -203,6 +206,7 @@ Use `errors.Is` with the sentinel errors:
 | `ErrUnsupportedSize` | `CodeUnsupportedSize` | Byte size is unsupported |
 | `ErrUnsupportedEncoding` | `CodeUnsupportedEncoding` | Output encoding is unsupported |
 | `ErrRandomReadFailed` | `CodeRandomReadFailed` | Reading `crypto/rand` failed |
+| `ErrEmptyID` | `CodeEmptyID` | An empty ID cannot be stored in a context |
 | - | `CodeUnknown` | Wraps an error that is not a `reqid` error |
 
 Use `errors.As` to read the code:
@@ -220,10 +224,10 @@ if errors.As(err, &coded) {
 
 ## Notes and hidden behavior
 
-- `WithCtx` accepts an empty string. `FromCtx` returns `("", true)` for that context, and `InjectID` treats it as an existing ID rather than generating a new one.
-- `InjectID` does not validate an existing ID. Any value stored with `WithCtx`, even an invalid or empty one, is kept.
+- `WithCtx` rejects an empty ID with `ErrEmptyID` and returns a nil context. `FromCtx` treats an empty stored value as missing, so `InjectID` generates a new ID when the stored value is empty.
+- `InjectID` does not validate an existing non-empty ID. Any non-empty value stored in the context, even an invalid one, is kept.
 - `ReplaceID` does not modify the original context on error. It returns that context and the error, leaving any existing ID intact.
-- Unsupported values passed to `WithSize` fall back to `Size32`, not to the `NewRandom` default `Size16`.
+- Unsupported values passed to `WithSize` fall back to the default `Size16`.
 - Unsupported values passed to `WithEncoding` fall back to `EncodingBase64URL`.
 - Invalid options do not cause an error.
 - Hex IDs are generated in lowercase, but `ValidateID` uses `hex.DecodeString` and therefore accepts uppercase hexadecimal digits too.
