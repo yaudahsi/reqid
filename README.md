@@ -101,10 +101,13 @@ gen := reqid.NewUUIDv7()
 `NewRandom` uses `crypto/rand` and accepts options for size and encoding:
 
 ```go
-gen := reqid.NewRandom(
+gen, err := reqid.NewRandom(
 	reqid.WithSize(reqid.Size32),
 	reqid.WithEncoding(reqid.EncodingHex),
 )
+if err != nil {
+	// ErrUnsupportedSize or ErrUnsupportedEncoding.
+}
 ```
 
 Defaults are `Size16` and `EncodingBase64URL`, which produce 22-character IDs.
@@ -164,7 +167,7 @@ Return a generator that creates version 7 UUID strings. `ValidateID` accepts onl
 
 ### `NewRandom`
 
-Returns a `crypto/rand`-backed generator configured by the given `RandomOption` values.
+Returns a `crypto/rand`-backed generator configured by the given `RandomOption` values. It returns `ErrUnsupportedSize` or `ErrUnsupportedEncoding` together with a nil generator when an option value is not supported.
 
 `GenerateID` reads random bytes, encodes them, and can return `ErrRandomReadFailed` if the system random source fails.
 
@@ -172,9 +175,9 @@ Returns a `crypto/rand`-backed generator configured by the given `RandomOption` 
 
 ### `WithSize` and `WithEncoding`
 
-`WithSize` sets the random generator byte size. Supported values are `Size16`, `Size24`, and `Size32`.
+`WithSize` sets the random generator byte size. Supported values are `Size16`, `Size24`, and `Size32`; other values make `NewRandom` return `ErrUnsupportedSize`.
 
-`WithEncoding` sets the output encoding. Supported values are `EncodingBase64URL` and `EncodingHex`.
+`WithEncoding` sets the output encoding. Supported values are `EncodingBase64URL` and `EncodingHex`; other values make `NewRandom` return `ErrUnsupportedEncoding`.
 
 ### `WithCtx` and `FromCtx`
 
@@ -231,9 +234,9 @@ if errors.As(err, &coded) {
 - `WithCtx` rejects an empty ID with `ErrEmptyID` and returns the original context unchanged (or `context.Background()` for a nil context). `FromCtx` treats an empty stored value as missing, so `InjectID` generates a new ID when the stored value is empty.
 - `InjectID` does not validate an existing non-empty ID. Any non-empty value stored in the context, even an invalid one, is kept.
 - `ReplaceID` does not modify the original context on error. It returns that context and the error, leaving any existing ID intact.
-- Unsupported values passed to `WithSize` fall back to the default `Size16`.
-- Unsupported values passed to `WithEncoding` fall back to `EncodingBase64URL`.
-- Invalid options do not cause an error.
+- Unsupported values passed to `WithSize` make `NewRandom` return `ErrUnsupportedSize` and no generator.
+- Unsupported values passed to `WithEncoding` make `NewRandom` return `ErrUnsupportedEncoding` and no generator.
+- When both options are unsupported, `NewRandom` reports `ErrUnsupportedEncoding` first.
 - Hex IDs are generated and validated in lowercase only; uppercase hexadecimal digits are rejected.
 - Base64URL encoding is unpadded and uses the URL-safe alphabet. Padded values and non-canonical trailing bits fail validation.
 - UUIDv7 `ValidateID` reports `ErrInvalidUUID` when parsing fails or the string is not in the canonical lowercase hyphenated form, `ErrInvalidUUIDVersion` when the version is not 7, and `ErrInvalidUUIDVariant` when the variant bits are not RFC 4122.

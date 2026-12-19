@@ -67,10 +67,13 @@
 //
 // NewRandom uses crypto/rand and accepts options for size and encoding:
 //
-//	gen := reqid.NewRandom(
+//	gen, err := reqid.NewRandom(
 //		reqid.WithSize(reqid.Size32),
 //		reqid.WithEncoding(reqid.EncodingHex),
 //	)
+//	if err != nil {
+//		// ErrUnsupportedSize or ErrUnsupportedEncoding.
+//	}
 //
 // The random generator defaults to Size16 and EncodingBase64URL.
 //
@@ -118,8 +121,10 @@
 // described below.
 //
 // NewRandom returns a crypto/rand-backed generator configured by the given
-// options. GenerateID reads random bytes, encodes them, and can fail with
-// ErrRandomReadFailed if the system random source fails. ValidateID checks that
+// options. It returns a nil generator with ErrUnsupportedSize or
+// ErrUnsupportedEncoding when an option value is not supported. GenerateID
+// reads random bytes, encodes them, and can fail with ErrRandomReadFailed if
+// the system random source fails. ValidateID checks that
 // the ID has the exact length and canonical encoding produced by the configured
 // size and encoding, and that it decodes to the configured number of bytes.
 // Non-canonical forms are rejected.
@@ -141,8 +146,10 @@
 // not the origin or authenticity of the ID.
 //
 // WithSize sets the random generator byte size. Supported values are Size16,
-// Size24, and Size32. WithEncoding sets the output encoding. Supported values
-// are EncodingBase64URL and EncodingHex.
+// Size24, and Size32; other values make NewRandom fail with
+// ErrUnsupportedSize. WithEncoding sets the output encoding. Supported values
+// are EncodingBase64URL and EncodingHex; other values make NewRandom fail with
+// ErrUnsupportedEncoding.
 //
 // Key is the context key used to store the request ID. FromCtx and WithCtx use
 // it internally, and callers can read it with ctx.Value(reqid.Key).
@@ -173,9 +180,11 @@
 // ReplaceID does not modify the original context on error. It returns that
 // context and the error, leaving any existing ID intact.
 //
-// Unsupported values passed to WithSize fall back to the default Size16.
-// Unsupported values passed to WithEncoding fall back to EncodingBase64URL.
-// Invalid options do not cause an error.
+// Unsupported values passed to WithSize make NewRandom return
+// ErrUnsupportedSize and no generator. Unsupported values passed to
+// WithEncoding make NewRandom return ErrUnsupportedEncoding and no generator.
+// When both options are unsupported, NewRandom reports ErrUnsupportedEncoding
+// first.
 //
 // Random IDs encoded as hex are generated and validated in lowercase only;
 // uppercase hexadecimal digits are rejected. Base64URL encoding is unpadded and
