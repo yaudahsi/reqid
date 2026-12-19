@@ -63,14 +63,14 @@ const (
 // RandomOption configures a generator returned by NewRandom.
 type RandomOption = random.Options
 
-// WithEncoding sets the output encoding for NewRandom. Unsupported values fall
-// back to EncodingBase64URL.
+// WithEncoding sets the output encoding for NewRandom. Unsupported values make
+// NewRandom return ErrUnsupportedEncoding.
 func WithEncoding(encode Encoding) RandomOption {
 	return random.WithEncoding(encode)
 }
 
 // WithSize sets the number of random bytes for NewRandom. Unsupported values
-// fall back to Size16.
+// make NewRandom return ErrUnsupportedSize.
 func WithSize(size Size) RandomOption {
 	return random.WithSize(size)
 }
@@ -85,7 +85,12 @@ func NewUUIDv7() Generator {
 	return uuidv7.GeneratorUUIDV7{}
 }
 
-// NewRandom returns a generator backed by crypto/rand.
-func NewRandom(opts ...RandomOption) Generator {
-	return random.NewGenerator(opts...)
+// NewRandom returns a generator backed by crypto/rand, or an error when the
+// options contain an unsupported size or encoding.
+func NewRandom(opts ...RandomOption) (Generator, error) {
+	gen, err := random.NewGenerator(opts...)
+	if err != nil {
+		return nil, err
+	}
+	return gen, nil
 }
