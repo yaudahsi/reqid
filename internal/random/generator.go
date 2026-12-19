@@ -22,6 +22,11 @@ const (
 	UrlEnc
 )
 
+func (e Encoding) valid() bool {
+	encodeSupported := []Encoding{HexEnc, UrlEnc}
+	return slices.Contains(encodeSupported, e)
+}
+
 // Size is the number of random bytes in an ID.
 type Size uint
 
@@ -34,17 +39,17 @@ const (
 	Bytes32 Size = 32
 )
 
+func (s Size) valid() bool {
+	byteSupported := []Size{Bytes16, Bytes24, Bytes32}
+	return slices.Contains(byteSupported, s)
+}
+
 // Options configures a random generator.
 type Options func(*generatorRandom)
 
 // WithEncoding sets the output encoding. Supported values are HexEnc and UrlEnc.
 func WithEncoding(encode Encoding) Options {
 	return func(gr *generatorRandom) {
-		supportedEnc := []Encoding{HexEnc, UrlEnc}
-		if !slices.Contains(supportedEnc, encode) {
-			gr.encode = UrlEnc
-			return
-		}
 		gr.encode = encode
 	}
 }
@@ -52,11 +57,6 @@ func WithEncoding(encode Encoding) Options {
 // WithSize sets the raw ID size in bytes. Supported values are Bytes16, Bytes24, and Bytes32.
 func WithSize(size Size) Options {
 	return func(gr *generatorRandom) {
-		supportedSize := []Size{Bytes16, Bytes24, Bytes32}
-		if !slices.Contains(supportedSize, size) {
-			gr.size = int(Bytes16)
-			return
-		}
 		gr.size = int(size)
 	}
 }
@@ -150,20 +150,19 @@ func (g *generatorRandom) validateConf() error {
 	if g == nil {
 		return reqiderr.ErrInvalidConfig
 	}
-	sizeSupported := []Size{Bytes16, Bytes24, Bytes32}
-	if !slices.Contains(sizeSupported, Size(g.size)) {
+	if !Size(g.size).valid() {
 		return reqiderr.WithMessage(reqiderr.ErrUnsupportedSize, fmt.Sprintf("bytes size %v unsupported", g.size))
 	}
-	encSupported := []Encoding{UrlEnc, HexEnc}
-	if !slices.Contains(encSupported, g.encode) {
+	if !Encoding(g.encode).valid() {
 		return reqiderr.WithMessage(reqiderr.ErrUnsupportedEncoding, fmt.Sprintf("encoding %v unsupported", g.encode))
 	}
 	return nil
 }
 
 // NewGenerator returns a crypto/rand-backed generator. Defaults are 16 bytes
-// encoded with unpadded base64url.
-func NewGenerator(option ...Options) *generatorRandom {
+// encoded with unpadded base64url. It returns an error and nil when an option
+// sets an unsupported size or encoding.
+func NewGenerator(option ...Options) (*generatorRandom, error) {
 	gen := &generatorRandom{
 		size:   int(Bytes16),
 		encode: UrlEnc,
@@ -173,5 +172,11 @@ func NewGenerator(option ...Options) *generatorRandom {
 			opt(gen)
 		}
 	}
-	return gen
+	if !gen.encode.valid() {
+		return nil, reqiderr.ErrUnsupportedEncoding
+	}
+	if !Size(gen.size).valid() {
+		return nil, reqiderr.ErrUnsupportedSize
+	}
+	return gen, nil
 }
