@@ -15,6 +15,7 @@ const (
 	CodeUnsupportedEncoding Code = "REQID_UNSUPPORTED_ENCODING"
 	CodeRandomReadFailed    Code = "REQID_RANDOM_READ_FAILED"
 	CodeUnknown             Code = "REQID_UNKNOWN"
+	CodeEmptyID             Code = "REQID_EMPTY_ID"
 )
 
 // Error is a coded error with an optional cause.
@@ -102,4 +103,5 @@ var (
 	ErrUnsupportedSize     = New(CodeUnsupportedSize, "unsupported size", nil)
 	ErrUnsupportedEncoding = New(CodeUnsupportedEncoding, "unsupported encoding", nil)
 	ErrRandomReadFailed    = New(CodeRandomReadFailed, "failed to read random bytes", nil)
+	ErrEmptyID             = New(CodeEmptyID, "cannot use empty id", nil)
 )
