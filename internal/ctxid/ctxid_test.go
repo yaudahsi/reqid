@@ -8,6 +8,8 @@ import (
 	"github.com/yaudahsi/reqid/internal/reqiderr"
 )
 
+type otherContextKey struct{}
+
 type stubGenerator struct {
 	id    string
 	err   error
@@ -29,11 +31,11 @@ func TestWithCtxStoresID(t *testing.T) {
 	if !ok || got != "req-123" {
 		t.Fatalf("FromCtx = (%q, %v), want (%q, true)", got, ok, "req-123")
 	}
-	if got := ctx.Value(Key); got != "req-123" {
-		t.Fatalf("ctx.Value(Key) = %v, want %q", got, "req-123")
+	if got := ctx.Value(key); got != "req-123" {
+		t.Fatalf("ctx.Value(key) = %v, want %q", got, "req-123")
 	}
 
-	child := context.WithValue(ctx, struct{}{}, "other")
+	child := context.WithValue(ctx, otherContextKey{}, "other")
 	if got, ok := FromCtx(child); !ok || got != "req-123" {
 		t.Fatalf("FromCtx(child) = (%q, %v), want (%q, true)", got, ok, "req-123")
 	}
@@ -101,7 +103,7 @@ func TestFromCtxMissing(t *testing.T) {
 		t.Fatalf("FromCtx(nil) = (%q, %v), want (\"\", false)", id, ok)
 	}
 
-	empty := context.WithValue(context.Background(), Key, "")
+	empty := context.WithValue(context.Background(), key, "")
 	if id, ok := FromCtx(empty); ok || id != "" {
 		t.Fatalf("FromCtx(empty value) = (%q, %v), want (\"\", false)", id, ok)
 	}
@@ -197,7 +199,7 @@ func TestReplaceMissingID(t *testing.T) {
 
 func TestReplaceEmptyStoredID(t *testing.T) {
 	gen := &stubGenerator{id: "generated-1"}
-	ctx := context.WithValue(context.Background(), Key, "")
+	ctx := context.WithValue(context.Background(), key, "")
 
 	got, err := Replace(ctx, gen)
 	if err != nil {
@@ -245,7 +247,7 @@ func TestReplaceGenerateError(t *testing.T) {
 }
 
 func TestFromCtxWrongValueType(t *testing.T) {
-	ctx := context.WithValue(context.Background(), Key, 123)
+	ctx := context.WithValue(context.Background(), key, 123)
 	if id, ok := FromCtx(ctx); ok || id != "" {
 		t.Fatalf("FromCtx(wrong type) = (%q, %v), want (\"\", false)", id, ok)
 	}
@@ -293,7 +295,7 @@ func TestInjectExistingSkipsFailingGenerator(t *testing.T) {
 
 func TestInjectEmptyStoredIDGeneratesNewID(t *testing.T) {
 	gen := &stubGenerator{id: "generated-1"}
-	ctx := context.WithValue(context.Background(), Key, "")
+	ctx := context.WithValue(context.Background(), key, "")
 
 	got, err := Inject(ctx, gen)
 	if err != nil {

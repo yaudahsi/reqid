@@ -166,9 +166,6 @@ func TestWithCtxAndFromCtx(t *testing.T) {
 	if got, ok := reqid.FromCtx(ctx); !ok || got != "req-123" {
 		t.Fatalf("FromCtx = (%q, %v), want (%q, true)", got, ok, "req-123")
 	}
-	if got := ctx.Value(reqid.Key); got != "req-123" {
-		t.Fatalf("ctx.Value(reqid.Key) = %v, want %q", got, "req-123")
-	}
 	if _, ok := reqid.FromCtx(context.Background()); ok {
 		t.Fatal("FromCtx reported an ID on an empty context")
 	}
@@ -192,11 +189,6 @@ func TestWithCtxAndFromCtx(t *testing.T) {
 	}
 	if empty != context.Background() {
 		t.Fatalf("WithCtx(empty) context = %v, want original context", empty)
-	}
-
-	storedEmpty := context.WithValue(context.Background(), reqid.Key, "")
-	if got, ok := reqid.FromCtx(storedEmpty); ok || got != "" {
-		t.Fatalf("FromCtx(empty value) = (%q, %v), want (\"\", false)", got, ok)
 	}
 }
 
@@ -311,22 +303,6 @@ func TestInjectIDSkipsGenerationWhenPresent(t *testing.T) {
 	}
 	if gen.calls != 1 {
 		t.Fatalf("GenerateID called %d times after ReplaceID, want 1", gen.calls)
-	}
-}
-
-func TestInjectIDEmptyStoredValueGenerates(t *testing.T) {
-	gen := &countingGenerator{}
-	ctx := context.WithValue(context.Background(), reqid.Key, "")
-
-	got, err := gen.InjectID(ctx)
-	if err != nil {
-		t.Fatalf("InjectID: %v", err)
-	}
-	if gen.calls != 1 {
-		t.Fatalf("GenerateID called %d times, want 1", gen.calls)
-	}
-	if id, ok := reqid.FromCtx(got); !ok || id != "generated-id" {
-		t.Fatalf("FromCtx = (%q, %v), want (%q, true)", id, ok, "generated-id")
 	}
 }
 
