@@ -12,21 +12,29 @@ import (
 	"github.com/yaudahsi/reqid/internal/reqiderr"
 )
 
+// Encoding selects how random bytes are converted to a string.
 type Encoding uint
 
 const (
+	// HexEnc encodes IDs as lowercase hexadecimal.
 	HexEnc Encoding = iota + 1
+	// UrlEnc encodes IDs with unpadded base64url.
 	UrlEnc
 )
 
+// Size is the number of random bytes in an ID.
 type Size uint
 
 const (
+	// Bytes16 uses 16 random bytes.
 	Bytes16 Size = 16
+	// Bytes24 uses 24 random bytes.
 	Bytes24 Size = 24
+	// Bytes32 uses 32 random bytes.
 	Bytes32 Size = 32
 )
 
+// Options configures a random generator.
 type Options func(*generatorRandom)
 
 // WithEncoding sets the output encoding. Supported values are HexEnc and UrlEnc.
@@ -151,6 +159,8 @@ func (g *generatorRandom) validateConf() error {
 	return nil
 }
 
+// NewGenerator returns a crypto/rand-backed generator. Defaults are 16 bytes
+// encoded with unpadded base64url.
 func NewGenerator(option ...Options) *generatorRandom {
 	gen := &generatorRandom{
 		size:   int(Bytes16),

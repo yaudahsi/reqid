@@ -9,6 +9,7 @@ import (
 	"github.com/yaudahsi/reqid/internal/reqiderr"
 )
 
+// GeneratorUUIDV7 generates and validates version 7 UUIDs.
 type GeneratorUUIDV7 struct {
 	//
 }
@@ -17,18 +18,23 @@ type GeneratorUUIDV7 struct {
 // 	return &GeneratorUUIDV7{}
 // }
 
+// GenerateID returns a new UUIDv7 string.
 func (GeneratorUUIDV7) GenerateID() (string, error) {
 	return uuid.NewV7().String(), nil
 }
 
+// InjectID stores a UUIDv7 in ctx unless ctx already carries an ID.
 func (g GeneratorUUIDV7) InjectID(ctx context.Context) (context.Context, error) {
 	return ctxid.Inject(ctx, g)
 }
 
+// ReplaceID stores a new UUIDv7 in ctx, overwriting any existing ID.
 func (g GeneratorUUIDV7) ReplaceID(ctx context.Context) (context.Context, error) {
 	return ctxid.Replace(ctx, g)
 }
 
+// ValidateID checks that id is a valid UUID with version 7 and the RFC 4122
+// variant.
 func (GeneratorUUIDV7) ValidateID(id string) error {
 	idParse, err := uuid.Parse(id)
 	if err != nil {
@@ -43,6 +49,8 @@ func (GeneratorUUIDV7) ValidateID(id string) error {
 	return nil
 }
 
+// V7Time extracts the UTC creation time from a version 7 UUID. It reports false
+// when u is not a valid UUIDv7.
 func V7Time(u uuid.UUID) (time.Time, bool) {
 	if version(u) != 7 || !isValidVariantOfV7(u) {
 		return time.Time{}, false

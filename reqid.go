@@ -11,44 +11,62 @@ import (
 // Key is the context key under which the request ID is stored.
 var Key = ctxid.Key
 
+// Generator creates, validates, and stores request IDs in contexts.
 type Generator interface {
+	// GenerateID returns a new request ID.
 	GenerateID() (string, error)
+	// ValidateID reports whether id is valid for this generator.
 	ValidateID(id string) error
+	// InjectID stores a generated ID in ctx unless ctx already carries one.
 	InjectID(ctx context.Context) (context.Context, error)
+	// ReplaceID stores a newly generated ID in ctx, overwriting any existing ID.
 	ReplaceID(ctx context.Context) (context.Context, error)
 }
 
-// WithCtx returns a context carrying the given ID.
+// WithCtx returns a context carrying the given ID. A nil ctx is replaced with
+// context.Background().
 func WithCtx(ctx context.Context, id string) context.Context {
 	return ctxid.WithCtx(ctx, id)
 }
 
-// FromCtx reports the ID stored in ctx, if any.
+// FromCtx reports the ID stored in ctx, if any. A nil ctx reports no ID.
 func FromCtx(ctx context.Context) (string, bool) {
 	return ctxid.FromCtx(ctx)
 }
 
+// Encoding selects how random bytes are encoded into a string ID.
 type Encoding = random.Encoding
 
 const (
+	// EncodingBase64URL encodes IDs with unpadded base64url.
 	EncodingBase64URL = random.UrlEnc
-	EncodingHex       = random.HexEnc
+	// EncodingHex encodes IDs as lowercase hexadecimal.
+	EncodingHex = random.HexEnc
 )
 
+// Size is the number of random bytes used to build an ID.
 type Size = random.Size
 
 const (
+	// Size16 uses 16 random bytes.
 	Size16 = random.Bytes16
+	// Size24 uses 24 random bytes.
 	Size24 = random.Bytes24
+	// Size32 uses 32 random bytes.
 	Size32 = random.Bytes32
 )
 
+// RandomOption configures a generator returned by NewRandom.
 type RandomOption = random.Options
 
+// WithEncoding sets the output encoding for NewRandom. Unsupported values fall
+// back to EncodingBase64URL.
 func WithEncoding(encode Encoding) RandomOption {
 	return random.WithEncoding(encode)
 }
 
+// WithSize sets the number of random bytes for NewRandom. Unsupported values
+// fall back to Size32.
 func WithSize(size Size) RandomOption {
 	return random.WithSize(size)
 }

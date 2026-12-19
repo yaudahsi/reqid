@@ -11,6 +11,7 @@ type generator interface {
 	GenerateID() (string, error)
 }
 
+// WithCtx returns a context carrying id.
 func WithCtx(ctx context.Context, id string) context.Context {
 	if ctx == nil {
 		ctx = context.Background()
@@ -18,6 +19,7 @@ func WithCtx(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, Key, id)
 }
 
+// FromCtx returns the ID stored in ctx and whether one was present.
 func FromCtx(ctx context.Context) (string, bool) {
 	if ctx == nil {
 		return "", false
