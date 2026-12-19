@@ -1,6 +1,10 @@
 package ctxid
 
-import "context"
+import (
+	"context"
+
+	"github.com/yaudahsi/reqid/internal/reqiderr"
+)
 
 type contextKey struct{}
 
@@ -12,19 +16,28 @@ type generator interface {
 }
 
 // WithCtx returns a context carrying id.
-func WithCtx(ctx context.Context, id string) context.Context {
+func WithCtx(ctx context.Context, id string) (context.Context, error) {
+	if id == "" {
+		return nil, reqiderr.ErrEmptyID
+	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return context.WithValue(ctx, Key, id)
+	return context.WithValue(ctx, Key, id), nil
 }
 
 // FromCtx returns the ID stored in ctx and whether one was present.
+//
+// Always Check the value of ID
 func FromCtx(ctx context.Context) (string, bool) {
 	if ctx == nil {
 		return "", false
 	}
+
 	id, ok := ctx.Value(Key).(string)
+	if id == "" {
+		return "", false
+	}
 	return id, ok
 }
 
@@ -33,7 +46,10 @@ func Inject(ctx context.Context, gen generator) (context.Context, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if _, ok := FromCtx(ctx); ok {
+	if id, ok := FromCtx(ctx); ok {
+		if id == "" {
+			return store(ctx, gen)
+		}
 		return ctx, nil
 	}
 	return store(ctx, gen)
@@ -52,5 +68,5 @@ func store(ctx context.Context, gen generator) (context.Context, error) {
 	if err != nil {
 		return ctx, err
 	}
-	return WithCtx(ctx, id), nil
+	return WithCtx(ctx, id)
 }
