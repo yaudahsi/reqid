@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	"slices"
 
 	"github.com/yaudahsi/reqid/internal/ctxid"
 	"github.com/yaudahsi/reqid/internal/reqiderr"
@@ -23,8 +22,12 @@ const (
 )
 
 func (e Encoding) valid() bool {
-	encodeSupported := []Encoding{HexEnc, UrlEnc}
-	return slices.Contains(encodeSupported, e)
+	switch e {
+	case HexEnc, UrlEnc:
+		return true
+	default:
+		return false
+	}
 }
 
 // Size is the number of random bytes in an ID.
@@ -40,8 +43,12 @@ const (
 )
 
 func (s Size) valid() bool {
-	byteSupported := []Size{Bytes16, Bytes24, Bytes32}
-	return slices.Contains(byteSupported, s)
+	switch s {
+	case Bytes16, Bytes24, Bytes32:
+		return true
+	default:
+		return false
+	}
 }
 
 // Options configures a random generator.
