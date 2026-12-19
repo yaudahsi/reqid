@@ -1,13 +1,31 @@
 package reqid
 
 import (
+	"context"
+
+	"github.com/yaudahsi/reqid/internal/ctxid"
 	"github.com/yaudahsi/reqid/internal/random"
 	"github.com/yaudahsi/reqid/internal/uuidv7"
 )
 
+// Key is the context key under which the request ID is stored.
+var Key = ctxid.Key
+
 type Generator interface {
 	GenerateID() (string, error)
 	ValidateID(id string) error
+	InjectID(ctx context.Context) (context.Context, error)
+	ReplaceID(ctx context.Context) (context.Context, error)
+}
+
+// WithCtx returns a context carrying the given ID.
+func WithCtx(ctx context.Context, id string) context.Context {
+	return ctxid.WithCtx(ctx, id)
+}
+
+// FromCtx reports the ID stored in ctx, if any.
+func FromCtx(ctx context.Context) (string, bool) {
+	return ctxid.FromCtx(ctx)
 }
 
 type Encoding = random.Encoding

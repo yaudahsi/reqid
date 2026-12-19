@@ -1,9 +1,11 @@
 package uuidv7
 
 import (
+	"context"
 	"time"
 	"uuid"
 
+	"github.com/yaudahsi/reqid/internal/ctxid"
 	"github.com/yaudahsi/reqid/internal/reqiderr"
 )
 
@@ -17,6 +19,14 @@ type GeneratorUUIDV7 struct {
 
 func (GeneratorUUIDV7) GenerateID() (string, error) {
 	return uuid.NewV7().String(), nil
+}
+
+func (g GeneratorUUIDV7) InjectID(ctx context.Context) (context.Context, error) {
+	return ctxid.Inject(ctx, g)
+}
+
+func (g GeneratorUUIDV7) ReplaceID(ctx context.Context) (context.Context, error) {
+	return ctxid.Replace(ctx, g)
 }
 
 func (GeneratorUUIDV7) ValidateID(id string) error {

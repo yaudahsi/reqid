@@ -1,12 +1,14 @@
 package random
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"slices"
 
+	"github.com/yaudahsi/reqid/internal/ctxid"
 	"github.com/yaudahsi/reqid/internal/reqiderr"
 )
 
@@ -88,6 +90,14 @@ func (g *generatorRandom) GenerateID() (string, error) {
 	default:
 		return "", reqiderr.WithMessage(reqiderr.ErrUnsupportedEncoding, fmt.Sprintf("encoding %v unsupported", g.encode))
 	}
+}
+
+func (g *generatorRandom) InjectID(ctx context.Context) (context.Context, error) {
+	return ctxid.Inject(ctx, g)
+}
+
+func (g *generatorRandom) ReplaceID(ctx context.Context) (context.Context, error) {
+	return ctxid.Replace(ctx, g)
 }
 
 func (g *generatorRandom) ValidateID(id string) error {
