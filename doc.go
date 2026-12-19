@@ -5,6 +5,11 @@
 // backed by crypto/rand. Every generator implements Generator and can inject an
 // ID into a context without overwriting an existing one, or replace it.
 //
+// # Requirements
+//
+// This package requires Go 1.27.4 or newer, matching the go directive in
+// go.mod. UUIDv7 generation uses the standard library uuid package.
+//
 // # Simple use
 //
 // Generate an ID, store it in a context, and read it back later:
@@ -151,8 +156,8 @@
 // are EncodingBase64URL and EncodingHex; other values make NewRandom fail with
 // ErrUnsupportedEncoding.
 //
-// Key is the context key used to store the request ID. FromCtx and WithCtx use
-// it internally, and callers can read it with ctx.Value(reqid.Key).
+// The context key used to store the request ID is unexported. Read IDs only
+// through FromCtx.
 //
 // # Errors
 //

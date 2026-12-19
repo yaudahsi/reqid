@@ -4,6 +4,10 @@ Generate, validate, and propagate unique request IDs through `context.Context`.
 
 IDs can be generated as time-ordered UUIDv7 values or as random strings backed by `crypto/rand`. Every generator implements `Generator` and can inject an ID into a context without overwriting an existing one, or replace it.
 
+## Requirements
+
+- **Go 1.27.4 or newer.** The module declares `go 1.27.4` in `go.mod` and uses the standard library `uuid` package for UUIDv7 support.
+
 ## Installation
 
 ```sh
@@ -183,9 +187,7 @@ Returns a `crypto/rand`-backed generator configured by the given `RandomOption` 
 
 `WithCtx` returns a context carrying the given ID and an error. Passing an empty ID returns `ErrEmptyID` together with the original context unchanged (or `context.Background()` when the input context is nil). A nil context is replaced with `context.Background()`.
 
-`FromCtx` returns the stored ID and whether a non-empty value was found. A nil context or an empty stored value reports no ID.
-
-`Key` is the exported context key used to store the ID. `WithCtx` and `FromCtx` use it internally, and callers can read it with `ctx.Value(reqid.Key)`.
+`FromCtx` returns the stored ID and whether a non-empty value was found. A nil context or an empty stored value reports no ID. Read IDs only through `FromCtx`; the context key is unexported.
 
 ### `Generator` methods
 
