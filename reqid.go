@@ -23,9 +23,9 @@ type Generator interface {
 	ReplaceID(ctx context.Context) (context.Context, error)
 }
 
-// WithCtx returns a context carrying the given ID. A nil ctx is replaced with
-// context.Background().
-func WithCtx(ctx context.Context, id string) context.Context {
+// WithCtx returns a context carrying the given ID. It returns ErrEmptyID when
+// id is empty. A nil ctx is replaced with context.Background().
+func WithCtx(ctx context.Context, id string) (context.Context, error) {
 	return ctxid.WithCtx(ctx, id)
 }
 
