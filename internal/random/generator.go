@@ -54,7 +54,7 @@ func WithSize(size Size) Options {
 	return func(gr *generatorRandom) {
 		supportedSize := []Size{Bytes16, Bytes24, Bytes32}
 		if !slices.Contains(supportedSize, size) {
-			gr.size = int(Bytes32)
+			gr.size = int(Bytes16)
 			return
 		}
 		gr.size = int(size)
