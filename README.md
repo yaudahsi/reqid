@@ -96,7 +96,7 @@ ctx, err := gen.InjectID(r.Context())
 
 This keeps untrusted headers out of the context while allowing trusted upstream services to pass their IDs through.
 
-`ValidateID` checks only the format and canonical encoding of an ID. It does not prove that the ID is authentic, was issued by your system, or came from a trusted source. Any client can send a syntactically valid ID. Request IDs are for observability, logging, and request tracing only; they are not security tokens or authentication credentials, and must never be used for authorization or access control.
+`ValidateID` checks only the format and canonical encoding of an ID. It does not prove that the ID is authentic, was issued by your system, or came from a trusted source. Any client can send a syntactically valid ID.
 
 Only propagate an incoming ID when it comes from a trusted proxy or internal service. At the public edge, prefer `gen.ReplaceID(r.Context())` so clients cannot choose or collide request IDs. If authenticity is required, use signed IDs (for example, an HMAC) outside this library and a separate authentication mechanism.
 
