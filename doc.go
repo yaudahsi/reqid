@@ -5,6 +5,20 @@
 // backed by crypto/rand. Every generator implements Generator and can inject an
 // ID into a context without overwriting an existing one, or replace it.
 //
+// # Purpose and scope
+//
+// reqid is intended purely for observability: correlating log entries, tracing
+// requests across services, and carrying a diagnostic request ID in a
+// context.Context. Request IDs are not security tokens. They are not
+// credentials and must not be used for authentication, authorization, or access
+// control; knowing or guessing an ID must never grant access to anything.
+//
+// IDs are not tamper-proof. Clients can send syntactically valid values, and
+// ValidateID checks format and canonical encoding only: it does not establish
+// origin, authenticity, or integrity. Do not treat a valid ID as a trusted ID.
+// If security guarantees are required, use a dedicated mechanism such as
+// signed IDs (for example, an HMAC) outside this package.
+//
 // # Requirements
 //
 // This package requires Go 1.27.4 or newer, matching the go directive in
@@ -59,11 +73,14 @@
 //
 // ValidateID checks only the format and canonical encoding of an ID. It does
 // not prove that the ID is authentic, was issued by your system, or came from
-// a trusted source: any client can send a syntactically valid ID. Only
-// propagate an incoming ID when it comes from a trusted proxy or internal
-// service. At the public edge, prefer ReplaceID so clients cannot choose or
-// collide request IDs. If authenticity is required, use signed IDs (for
-// example, an HMAC) outside this package.
+// a trusted source: any client can send a syntactically valid ID. Request IDs
+// exist for observability, logging, and request tracing only; they are not
+// security tokens or authentication credentials and must never drive
+// authorization or access-control decisions. Only propagate an incoming ID when
+// it comes from a trusted proxy or internal service. At the public edge, prefer
+// ReplaceID so clients cannot choose or collide request IDs. If authenticity is
+// required, use signed IDs (for example, an HMAC) outside this package and a
+// separate authentication mechanism.
 //
 // # Choosing a generator
 //

@@ -116,7 +116,9 @@ func (g *generatorRandom) ReplaceID(ctx context.Context) (context.Context, error
 }
 
 // ValidateID reports whether id is the canonical encoding produced by g. It
-// validates the format only, not the origin or authenticity of the ID.
+// validates the format only, not the origin or authenticity of the ID. Request
+// IDs are for observability only, not security tokens or authentication
+// credentials.
 func (g *generatorRandom) ValidateID(id string) error {
 	if g == nil || g.size <= 0 {
 		return reqiderr.ErrInvalidConfig

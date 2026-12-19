@@ -4,6 +4,14 @@ Generate, validate, and propagate unique request IDs through `context.Context`.
 
 IDs can be generated as time-ordered UUIDv7 values or as random strings backed by `crypto/rand`. Every generator implements `Generator` and can inject an ID into a context without overwriting an existing one, or replace it.
 
+## Purpose and scope
+
+`reqid` exists purely for **observability**: correlating log lines, tracing requests across services, and carrying a diagnostic request ID in `context.Context`. Request IDs are diagnostic metadata, **not security tokens**. They are not credentials and must not be used for authentication, authorization, or access control. Knowing or guessing an ID must never grant access to anything.
+
+- **Not tamper-proof.** Clients can supply syntactically valid IDs. Treat inbound IDs as untrusted unless they arrive from a trusted proxy or internal service (see [Propagating an incoming request ID](#propagating-an-incoming-request-id)).
+- **Valid does not mean trusted.** `ValidateID` checks format and canonical encoding only; it does not verify origin, authenticity, or integrity.
+- **Need security guarantees?** Use a dedicated mechanism such as signed IDs (for example, an HMAC) outside this library.
+
 ## Requirements
 
 - **Go 1.27.4 or newer.** The module declares `go 1.27.4` in `go.mod` and uses the standard library `uuid` package for UUIDv7 support.
@@ -88,9 +96,9 @@ ctx, err := gen.InjectID(r.Context())
 
 This keeps untrusted headers out of the context while allowing trusted upstream services to pass their IDs through.
 
-`ValidateID` checks only the format and canonical encoding of an ID. It does not prove that the ID is authentic, was issued by your system, or came from a trusted source. Any client can send a syntactically valid ID.
+`ValidateID` checks only the format and canonical encoding of an ID. It does not prove that the ID is authentic, was issued by your system, or came from a trusted source. Any client can send a syntactically valid ID. Request IDs are for observability, logging, and request tracing only; they are not security tokens or authentication credentials, and must never be used for authorization or access control.
 
-Only propagate an incoming ID when it comes from a trusted proxy or internal service. At the public edge, prefer `gen.ReplaceID(r.Context())` so clients cannot choose or collide request IDs. If authenticity is required, use signed IDs (for example, an HMAC) outside this library.
+Only propagate an incoming ID when it comes from a trusted proxy or internal service. At the public edge, prefer `gen.ReplaceID(r.Context())` so clients cannot choose or collide request IDs. If authenticity is required, use signed IDs (for example, an HMAC) outside this library and a separate authentication mechanism.
 
 ### Using UUIDv7
 

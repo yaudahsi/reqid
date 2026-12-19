@@ -8,9 +8,11 @@ import (
 	"github.com/yaudahsi/reqid/internal/uuidv7"
 )
 
-// Generator creates, validates, and stores request IDs in contexts.
+// Generator creates, validates, and stores request IDs in contexts. Request IDs
+// are for observability, logging, and request tracing only; they are not
+// security tokens and must not be used for authentication or authorization.
 type Generator interface {
-	// GenerateID returns a new request ID.
+	// GenerateID returns a new request ID for logging, tracing, and correlation.
 	GenerateID() (string, error)
 	// ValidateID reports whether id is in the canonical format produced by
 	// this generator. It validates the format only, not the origin or
