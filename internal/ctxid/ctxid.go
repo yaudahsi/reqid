@@ -17,11 +17,11 @@ type generator interface {
 
 // WithCtx returns a context carrying id.
 func WithCtx(ctx context.Context, id string) (context.Context, error) {
-	if id == "" {
-		return nil, reqiderr.ErrEmptyID
-	}
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if id == "" {
+		return ctx, reqiderr.ErrEmptyID
 	}
 	return context.WithValue(ctx, Key, id), nil
 }
