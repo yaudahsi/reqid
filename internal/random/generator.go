@@ -108,6 +108,8 @@ func (g *generatorRandom) ReplaceID(ctx context.Context) (context.Context, error
 	return ctxid.Replace(ctx, g)
 }
 
+// ValidateID reports whether id is the canonical encoding produced by g. It
+// validates the format only, not the origin or authenticity of the ID.
 func (g *generatorRandom) ValidateID(id string) error {
 	if g == nil || g.size <= 0 {
 		return reqiderr.ErrInvalidConfig
@@ -124,18 +126,18 @@ func (g *generatorRandom) ValidateID(id string) error {
 		if err != nil {
 			return reqiderr.Wrap(reqiderr.ErrInvalidID, err)
 		}
-		if len(decoded) != g.size {
+		if len(decoded) != g.size || hex.EncodeToString(decoded) != id {
 			return reqiderr.ErrInvalidID
 		}
 	case UrlEnc:
 		if len(id) != base64.RawURLEncoding.EncodedLen(g.size) {
 			return reqiderr.ErrInvalidID
 		}
-		decoded, err := base64.RawURLEncoding.DecodeString(id)
+		decoded, err := base64.RawURLEncoding.Strict().DecodeString(id)
 		if err != nil {
 			return reqiderr.Wrap(reqiderr.ErrInvalidID, err)
 		}
-		if len(decoded) != g.size {
+		if len(decoded) != g.size || base64.RawURLEncoding.EncodeToString(decoded) != id {
 			return reqiderr.ErrInvalidID
 		}
 	default:

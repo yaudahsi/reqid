@@ -33,12 +33,16 @@ func (g GeneratorUUIDV7) ReplaceID(ctx context.Context) (context.Context, error)
 	return ctxid.Replace(ctx, g)
 }
 
-// ValidateID checks that id is a valid UUID with version 7 and the RFC 4122
-// variant.
+// ValidateID checks that id is a canonical lowercase UUID string with version
+// 7 and the RFC 4122 variant. It validates the format only, not the origin or
+// authenticity of the ID.
 func (GeneratorUUIDV7) ValidateID(id string) error {
 	idParse, err := uuid.Parse(id)
 	if err != nil {
 		return reqiderr.Wrap(reqiderr.ErrInvalidUUID, err)
+	}
+	if idParse.String() != id {
+		return reqiderr.WithMessage(reqiderr.ErrInvalidUUID, "non-canonical uuid")
 	}
 	if version(idParse) != 7 {
 		return reqiderr.ErrInvalidUUIDVersion
