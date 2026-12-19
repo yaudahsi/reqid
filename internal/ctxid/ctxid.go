@@ -46,10 +46,7 @@ func Inject(ctx context.Context, gen generator) (context.Context, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if id, ok := FromCtx(ctx); ok {
-		if id == "" {
-			return store(ctx, gen)
-		}
+	if _, ok := FromCtx(ctx); ok {
 		return ctx, nil
 	}
 	return store(ctx, gen)
